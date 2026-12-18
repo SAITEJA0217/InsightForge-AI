@@ -7,7 +7,7 @@ import { useToast } from '@/hooks/useToast';
 import { profileUpdateSchema } from '@/lib/validations';
 
 export default function ProfilePage() {
-  const { refreshSession } = useAuth();
+  const { refreshSession, updateProfileState } = useAuth();
   const { success, error: showError } = useToast();
 
   const [loading, setLoading] = useState(true);
@@ -60,6 +60,9 @@ export default function ProfilePage() {
       const data = await res.json();
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Failed to update profile');
+      }
+      if (data.profile) {
+        updateProfileState(data.profile);
       }
       await refreshSession();
       success('Profile Updated', 'Your profile changes have been saved.');

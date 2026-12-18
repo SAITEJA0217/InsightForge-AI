@@ -1,6 +1,7 @@
 import React from 'react';
 import { redirect } from 'next/navigation';
 import { getServerSession } from '@/lib/auth/session';
+import { getUserProfile } from '@/lib/db/users';
 import DashboardShell from '@/components/saas/DashboardShell';
 
 export default async function DashboardLayout({
@@ -13,12 +14,14 @@ export default async function DashboardLayout({
     redirect('/login');
   }
 
+  const profile = await getUserProfile(session.uid);
+
   return (
     <DashboardShell
       initialUser={{
         uid: session.uid,
         email: session.email,
-        displayName: session.displayName,
+        displayName: profile?.displayName || session.displayName,
         authMode: session.authMode,
       }}
     >

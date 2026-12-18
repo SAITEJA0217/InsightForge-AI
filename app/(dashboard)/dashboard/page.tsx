@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { getServerSession } from '@/lib/auth/session';
 import { getLeadsForUser } from '@/lib/db/leads';
+import { getUserProfile } from '@/lib/db/users';
 import { BarChart3, Bot, FileText, PlusCircle, ArrowRight, CheckCircle2, Sparkles } from 'lucide-react';
 
 export const metadata = {
@@ -12,7 +13,10 @@ export const metadata = {
 export default async function DashboardPage() {
   const session = await getServerSession();
   const isDemo = session?.authMode === 'demo';
-  const leads = session ? await getLeadsForUser(session.uid, isDemo) : [];
+  const [leads, profile] = session
+    ? await Promise.all([getLeadsForUser(session.uid, isDemo), getUserProfile(session.uid)])
+    : [[], null];
+  const displayName = profile?.displayName || session?.displayName || 'Workspace User';
 
   const completedReports = leads.filter((l) => l.reportStatus === 'completed').length;
   const avgScore =
@@ -30,7 +34,7 @@ export default async function DashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            Welcome back, {session?.displayName || 'Workspace User'}
+            Welcome back, {displayName}
           </h1>
           <p className="text-sm text-slate-400 mt-1">
             Your centralized command center for AI lead enrichment, SaaS analytics, and executive reports.

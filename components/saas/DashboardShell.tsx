@@ -39,10 +39,11 @@ export default function DashboardShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user, profile, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const activeUser = user || initialUser;
+  const displayName = profile?.displayName || activeUser.displayName;
 
   const handleLogout = async () => {
     await logout();
@@ -147,10 +148,10 @@ export default function DashboardShell({
         <div className="p-4 border-t border-slate-800/80 space-y-3">
           <div className="px-3 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800/80 flex items-center gap-3">
             <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-sky-500 to-indigo-500 flex items-center justify-center text-xs font-bold text-white shrink-0">
-              {activeUser.displayName.slice(0, 2).toUpperCase()}
+              {displayName.slice(0, 2).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-sm font-semibold text-white truncate">{activeUser.displayName}</div>
+              <div className="text-sm font-semibold text-white truncate">{displayName}</div>
               <div className="text-xs text-slate-400 truncate">{activeUser.email}</div>
             </div>
           </div>

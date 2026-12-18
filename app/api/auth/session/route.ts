@@ -19,7 +19,10 @@ export async function GET() {
   const profile = await getUserProfile(session.uid);
   return NextResponse.json({
     authenticated: true,
-    user: session,
+    user: {
+      ...session,
+      displayName: profile?.displayName || session.displayName,
+    },
     profile,
   });
 }

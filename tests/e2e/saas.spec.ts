@@ -61,6 +61,11 @@ test.describe('InsightForge AI SaaS E2E', () => {
     await page.getByRole('button', { name: /Save Profile/i }).click();
     await expect(page.getByText('Profile Updated')).toBeVisible();
 
+    // Sidebar and Dashboard welcome should immediately reflect updated display name
+    await expect(page.getByLabel('Sidebar Navigation').getByText('Saiteja SaaS Tester')).toBeVisible();
+    await page.getByRole('link', { name: 'Overview', exact: true }).click();
+    await expect(page.getByRole('heading', { name: /Welcome back, Saiteja SaaS Tester/i })).toBeVisible();
+
     // Sign out and confirm protected route redirects again
     await page.getByRole('button', { name: /Sign Out/i }).click();
     await expect(page).toHaveURL(/\/login/);

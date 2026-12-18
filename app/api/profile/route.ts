@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from '@/lib/auth/session';
 import { getUserProfile, upsertUserProfile } from '@/lib/db/users';
+import { getAdminAuth, isFirebaseAdminConfigured } from '@/lib/firebase/admin';
 import { profileUpdateSchema } from '@/lib/validations';
 
 export async function GET() {
@@ -43,6 +44,16 @@ export async function PATCH(request: Request) {
       ...parsed.data,
       role: safeRole,
     });
+
+    if (isFirebaseAdminConfigured()) {
+      try {
+        await getAdminAuth()?.updateUser(session.uid, {
+          displayName: updated.displayName,
+        });
+      } catch {
+        // Firestore profile remains the source of truth if Auth displayName sync fails
+      }
+    }
 
     return NextResponse.json({ success: true, profile: updated });
   } catch (error) {

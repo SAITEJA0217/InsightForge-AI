@@ -5,6 +5,7 @@ import { ToastProvider } from '@/components/ToastContext';
 import { AuthProvider } from '@/components/auth/AuthContext';
 import LoginPage from '@/app/login/page';
 import ReportsListClient from '@/components/saas/ReportsListClient';
+import DashboardShell from '@/components/saas/DashboardShell';
 
 describe('SaaS UI Components', () => {
   beforeEach(() => {
@@ -67,5 +68,50 @@ describe('SaaS UI Components', () => {
     });
     expect(screen.getByText(/AI Score: 91%/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Search reports/i)).toBeInTheDocument();
+  });
+
+  it('prefers Firestore profile displayName over stale initialUser displayName in DashboardShell', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        authenticated: true,
+        user: {
+          uid: 'u-1',
+          email: 'ksrsaiteja@gmail.com',
+          displayName: 'SAITEJA REDDY KARKA',
+          authMode: 'demo',
+        },
+        profile: {
+          uid: 'u-1',
+          email: 'ksrsaiteja@gmail.com',
+          displayName: 'SAITEJA REDDY KARKA',
+          role: 'Member',
+          createdAt: '2026-12-18T00:00:00.000Z',
+          updatedAt: '2026-12-18T00:00:00.000Z',
+        },
+      }),
+    }) as unknown as typeof fetch;
+
+    render(
+      <ToastProvider>
+        <AuthProvider>
+          <DashboardShell
+            initialUser={{
+              uid: 'u-1',
+              email: 'ksrsaiteja@gmail.com',
+              displayName: 'ksrsaiteja',
+              authMode: 'demo',
+            }}
+          >
+            <div>Workspace Content</div>
+          </DashboardShell>
+        </AuthProvider>
+      </ToastProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('SAITEJA REDDY KARKA')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('ksrsaiteja')).not.toBeInTheDocument();
   });
 });

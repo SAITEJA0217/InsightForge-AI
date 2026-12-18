@@ -31,6 +31,7 @@ interface AuthContextValue {
   loginDemo: () => Promise<void>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<void>;
+  updateProfileState: (nextProfile: UserProfile) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -238,6 +239,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(null);
   }, [firebaseEnabled]);
 
+  const updateProfileState = useCallback((nextProfile: UserProfile) => {
+    setProfile(nextProfile);
+    setUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            displayName: nextProfile.displayName || prev.displayName,
+          }
+        : prev
+    );
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -250,6 +263,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loginDemo,
         logout,
         refreshSession,
+        updateProfileState,
       }}
     >
       {children}
