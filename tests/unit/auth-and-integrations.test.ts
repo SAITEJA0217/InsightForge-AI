@@ -1,0 +1,108 @@
+import { describe, it, expect } from 'vitest';
+import crypto from 'crypto';
+import { verifySignedSessionToken } from '@/lib/auth/session';
+import { saveLeadForStore, getLeadsForUser, getLeadByIdForUser } from '@/lib/db/leads';
+import { upsertUserProfile, getUserProfile } from '@/lib/db/users';
+import { sendAuditEmail } from '@/lib/resend';
+import { uploadPdfToDrive } from '@/lib/drive';
+import { appendLeadToSheet } from '@/lib/sheets';
+import { GET as getPdfRoute } from '@/app/api/pdf/[id]/route';
+import { Lead } from '@/types';
+
+describe('Session Expiration & User Isolation', () => {
+  it('rejects expired session tokens', () => {
+    const expiredPayload = {
+      uid: 'user-exp',
+      email: 'exp@example.com',
+      displayName: 'Expired',
+      authMode: 'demo',
+      exp: Math.floor(Date.now() / 1000) - 60,
+    };
+    const secret = 'insightforge-dev-session-secret-change-in-prod';
+    const encoded = Buffer.from(JSON.stringify(expiredPayload)).toString('base64url');
+    const sig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
+    expect(verifySignedSessionToken(`${encoded}.${sig}`)).toBeNull();
+  });
+
+  it('isolates leads and profiles by userId', async () => {
+    const uidA = `test-user-a-${Date.now()}`;
+    const uidB = `test-user-b-${Date.now()}`;
+
+    await upsertUserProfile(uidA, { email: 'a@test.com', displayName: 'User A' });
+    await upsertUserProfile(uidB, { email: 'b@test.com', displayName: 'User B' });
+
+    const profileA = await getUserProfile(uidA);
+    const profileB = await getUserProfile(uidB);
+    expect(profileA?.displayName).toBe('User A');
+    expect(profileB?.displayName).toBe('User B');
+
+    const leadA: Lead = {
+      id: `lead-iso-${Date.now()}`,
+      userId: uidA,
+      fullName: 'Alice',
+      email: 'alice@a.com',
+      companyName: 'Alpha Corp',
+      websiteUrl: 'https://example.com',
+      industry: 'SaaS',
+      businessGoals: 'Grow revenue by 25%',
+      painPoints: 'Slow manual qualification',
+      timestamp: new Date().toISOString(),
+      reportStatus: 'completed',
+      emailStatus: 'failed',
+      pdfArchiveStatus: 'failed',
+    };
+
+    await saveLeadForStore(leadA);
+
+    const leadsForA = await getLeadsForUser(uidA, false);
+    const leadsForB = await getLeadsForUser(uidB, false);
+    expect(leadsForA.some((l) => l.id === leadA.id)).toBe(true);
+    expect(leadsForB.some((l) => l.id === leadA.id)).toBe(false);
+
+    expect(await getLeadByIdForUser(leadA.id, uidA, false)).not.toBeNull();
+    expect(await getLeadByIdForUser(leadA.id, uidB, false)).toBeNull();
+  });
+});
+
+describe('External Integrations Failure Handling', () => {
+  it('returns success: false when Resend, Drive, or Sheets credentials are missing', async () => {
+    const prevResend = process.env.RESEND_API_KEY;
+    const prevEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
+
+    const emailRes = await sendAuditEmail('a@b.com', 'Alex', 'Acme', '<p>hi</p>', Buffer.from('pdf'));
+    expect(emailRes.success).toBe(false);
+
+    const driveRes = await uploadPdfToDrive('test.pdf', Buffer.from('pdf'));
+    expect(driveRes.success).toBe(false);
+
+    const sheetRes = await appendLeadToSheet({
+      id: '1',
+      fullName: 'Alex',
+      email: 'a@b.com',
+      companyName: 'Acme',
+      websiteUrl: 'https://example.com',
+      industry: 'AI',
+      businessGoals: 'Grow fast',
+      painPoints: 'Manual work',
+      timestamp: new Date().toISOString(),
+      reportStatus: 'completed',
+      emailStatus: 'failed',
+      pdfArchiveStatus: 'failed',
+    });
+    expect(sheetRes.success).toBe(false);
+
+    if (prevResend) process.env.RESEND_API_KEY = prevResend;
+    if (prevEmail) process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL = prevEmail;
+  });
+});
+
+describe('PDF Route Path Traversal Guard', () => {
+  it('rejects invalid report IDs containing path traversal characters', async () => {
+    const res = await getPdfRoute(new Request('http://localhost/api/pdf/bad'), {
+      params: Promise.resolve({ id: '../package.json' }),
+    });
+    expect(res.status).toBe(400);
+  });
+});

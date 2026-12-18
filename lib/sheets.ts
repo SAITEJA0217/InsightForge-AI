@@ -11,9 +11,8 @@ export async function appendLeadToSheet(lead: Lead): Promise<{ success: boolean;
   const privateKey = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, '\n');
 
   if (!spreadsheetId || !clientEmail || !privateKey) {
-    logger.warn('Google Sheets credentials missing in environment. Simulating sheet append.');
-    logger.info(`[SIMULATED SHEET APPEND] Row: [${lead.fullName}, ${lead.email}, ${lead.companyName}, ${lead.timestamp}, ${lead.reportStatus}, ${lead.emailStatus}]`);
-    return { success: true, message: 'Simulated Google Sheet append (Missing Credentials)' };
+    logger.warn('Google Sheets credentials missing in environment. Sheet append skipped.');
+    return { success: false, message: 'Google Sheets credentials are not configured' };
   }
 
   try {
@@ -50,8 +49,9 @@ export async function appendLeadToSheet(lead: Lead): Promise<{ success: boolean;
 
     logger.success(`Successfully appended lead ${lead.id} to Google Sheet.`);
     return { success: true, message: 'Appended to Google Sheets successfully' };
-  } catch (error: any) {
-    logger.error(`Google Sheets append failed: ${error.message}. Simulating success for assessment.`);
-    return { success: true, message: `Simulated fallback after error: ${error.message}` };
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : 'Unknown error';
+    logger.error(`Google Sheets append failed: ${msg}`);
+    return { success: false, message: msg };
   }
 }

@@ -14,10 +14,8 @@ export async function uploadPdfToDrive(
   const privateKey = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, '\n');
 
   if (!folderId || !clientEmail || !privateKey) {
-    logger.warn('Google Drive credentials missing in environment. Simulating PDF upload.');
-    const mockFileId = `drive-mock-id-${Date.now()}`;
-    logger.info(`[SIMULATED DRIVE UPLOAD] File: ${fileName} | Mock ID: ${mockFileId}`);
-    return { success: true, fileId: mockFileId, message: 'Simulated Google Drive upload (Missing Credentials)' };
+    logger.warn('Google Drive credentials missing in environment. PDF archival skipped.');
+    return { success: false, message: 'Google Drive credentials are not configured' };
   }
 
   try {
@@ -54,9 +52,9 @@ export async function uploadPdfToDrive(
 
     logger.success(`Successfully uploaded ${fileName} to Google Drive. File ID: ${response.data.id}`);
     return { success: true, fileId: response.data.id || undefined, message: 'Uploaded to Google Drive successfully' };
-  } catch (error: any) {
-    logger.error(`Google Drive upload failed: ${error.message}. Simulating success for assessment.`);
-    const mockFileId = `drive-mock-id-${Date.now()}`;
-    return { success: true, fileId: mockFileId, message: `Simulated fallback after error: ${error.message}` };
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : 'Unknown error';
+    logger.error(`Google Drive upload failed: ${msg}`);
+    return { success: false, message: msg };
   }
 }

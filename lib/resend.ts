@@ -14,9 +14,8 @@ export async function sendAuditEmail(
   const apiKey = process.env.RESEND_API_KEY;
 
   if (!apiKey) {
-    logger.warn('No RESEND_API_KEY provided in environment. Simulating successful email delivery.');
-    logger.info(`[SIMULATED EMAIL] To: ${toEmail} | Subject: Your Personalized AI Growth Audit Report`);
-    return { success: true, message: 'Simulated email delivery (No API Key)' };
+    logger.warn('No RESEND_API_KEY provided in environment. Email delivery skipped.');
+    return { success: false, message: 'RESEND_API_KEY is not configured' };
   }
 
   try {
@@ -43,8 +42,9 @@ export async function sendAuditEmail(
 
     logger.success(`Successfully sent audit email to ${toEmail}. ID: ${data.data?.id}`);
     return { success: true, message: 'Email sent successfully' };
-  } catch (error: any) {
-    logger.error(`Resend email delivery failed: ${error.message}. Simulating success for assessment.`);
-    return { success: true, message: `Simulated fallback after error: ${error.message}` };
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : 'Unknown error';
+    logger.error(`Resend email delivery failed: ${msg}`);
+    return { success: false, message: msg };
   }
 }
