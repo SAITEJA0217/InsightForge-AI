@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getServerSession, isAdminSession } from '@/lib/auth/session';
-import { getLeadById } from '@/lib/storage';
+import { getLeadByIdFromStore } from '@/lib/db/leads';
 import { logger } from '@/utils/logger';
 
 export async function GET(
@@ -16,7 +16,7 @@ export async function GET(
   const id = resolvedParams.id;
   try {
     logger.info(`Fetching lead details for ID: ${id}`);
-    const lead = await getLeadById(id);
+    const lead = await getLeadByIdFromStore(id);
     if (!lead) {
       return NextResponse.json({ success: false, error: 'Lead not found' }, { status: 404 });
     }

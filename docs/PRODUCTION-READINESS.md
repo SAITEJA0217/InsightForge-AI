@@ -6,8 +6,8 @@
 | --- | --- | --- | --- |
 | Admin & SaaS Authorization | **Verified** | `/admin`, `/api/leads`, `/api/pdf/[id]`, `/preview/[id]`, `/api/analytics`, `/api/assistant`, `/api/reports`, `/api/profile` all enforce server-side auth & ownership/admin checks | Configure `ADMIN_EMAILS` or Firebase `admin: true` claims in prod |
 | Firestore Persistence | **Blocked by missing credentials** | `lib/db/users.ts`, `lib/db/leads.ts`, `lib/db/chats.ts`, `firestore.rules` implemented | Live Firebase Admin credentials not configured in this environment |
-| Legacy Admin Storage (`lib/storage.ts`) | **Partially verified** | Uses writable `data/leads.json` or `/tmp` fallback | For multi-instance serverless prod, migrate `GET /api/leads` to query Firestore `leads` directly |
-| PDF Generation (`lib/puppeteer.ts`) | **Partially verified** | `vercel.json` sets `maxDuration: 60`; `next.config.ts` externalizes `puppeteer` | Serverless Linux deployments require `PUPPETEER_EXECUTABLE_PATH` (e.g., `@sparticuz/chromium`) |
+| Legacy Admin Storage (`lib/db/leads.ts`, `app/api/leads/route.ts`) | **Verified** (Code & Mocked Tests) / **Blocked by missing credentials** (Live Firestore) | Migrated `GET /api/leads`, `GET /api/leads/[id]`, `GET /api/pdf/[id]`, and `/preview/[id]` to `getAllLeadsForAdmin` / `getLeadByIdFromStore` (Firestore in prod, strict error if unconfigured unless `ALLOW_LOCAL_STORAGE=true`); idempotent migration in `lib/db/migrate-leads.ts` | Live Firestore not tested in this environment |
+| PDF Generation (`lib/puppeteer.ts`) | **Verified** (Local & Config Selection) / **Not verified** (Live Linux Serverless) | `vercel.json` sets `PUPPETEER_SKIP_DOWNLOAD=true npm install`, `maxDuration: 60`, `memory: 1024`; `lib/puppeteer.ts` validates `resolvePuppeteerConfig()` and closes browser in `finally` | Must run Linux/Vercel Preview PDF smoke test (`GET /api/pdf/<id>`) |
 | CI/CD Pipeline | **Verified** | `.github/workflows/ci.yml`, `vercel.json`, `.env.example` | Not yet triggered on GitHub remote |
 | Live Cloud Deployment | **Not verified** | No Vercel/Firebase deployment executed | Blocked until production env vars & rotated credentials are set |
 

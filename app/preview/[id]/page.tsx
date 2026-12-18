@@ -1,8 +1,7 @@
 import React from 'react';
 import { redirect } from 'next/navigation';
 import { getServerSession, isAdminSession } from '../../../lib/auth/session';
-import { getLeadById } from '../../../lib/storage';
-import { getLeadByIdForUser } from '../../../lib/db/leads';
+import { getLeadByIdFromStore, getLeadByIdForUser } from '../../../lib/db/leads';
 import ReportPreview from '../../../components/ReportPreview';
 import Link from 'next/link';
 import { ArrowLeft, AlertTriangle } from 'lucide-react';
@@ -20,7 +19,7 @@ export default async function PreviewPage(
 
   const admin = isAdminSession(session);
   const lead = admin
-    ? await getLeadById(id)
+    ? await getLeadByIdFromStore(id)
     : await getLeadByIdForUser(id, session.uid, session.authMode === 'demo');
 
   if (!lead) {

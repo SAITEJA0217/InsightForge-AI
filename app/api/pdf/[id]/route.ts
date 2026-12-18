@@ -2,8 +2,7 @@ import { NextResponse } from 'next/server';
 import fs from 'fs/promises';
 import path from 'path';
 import { getServerSession, isAdminSession } from '@/lib/auth/session';
-import { getLeadById } from '@/lib/storage';
-import { getLeadByIdForUser } from '@/lib/db/leads';
+import { getLeadByIdFromStore, getLeadByIdForUser } from '@/lib/db/leads';
 import { getWritableDataDir } from '@/lib/db/paths';
 import { getPdfHtmlTemplate } from '@/templates/pdfTemplate';
 import { generatePdfBuffer } from '@/lib/puppeteer';
@@ -28,11 +27,11 @@ export async function GET(
   try {
     const admin = isAdminSession(session);
     const ownedLead = admin
-      ? await getLeadById(id)
+      ? await getLeadByIdFromStore(id)
       : await getLeadByIdForUser(id, session.uid, session.authMode === 'demo');
 
     if (!ownedLead) {
-      const existsAnywhere = await getLeadById(id);
+      const existsAnywhere = await getLeadByIdFromStore(id);
       if (existsAnywhere) {
         return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
       }

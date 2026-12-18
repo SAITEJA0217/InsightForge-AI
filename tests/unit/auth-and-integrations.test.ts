@@ -56,7 +56,7 @@ describe('Session Expiration, Admin Authorization & User Isolation', () => {
       }),
     }));
 
-    const res = await getLeadsRoute();
+    const res = await getLeadsRoute(new Request('http://localhost/api/leads'));
     expect(res.status).toBe(401);
   });
 

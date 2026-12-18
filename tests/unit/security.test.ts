@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { isPrivateOrReservedIp, validatePublicHttpUrl } from '@/lib/security/ssrf';
-import { checkRateLimit } from '@/lib/security/rate-limit';
+import { checkRateLimit, checkDistributedRateLimit } from '@/lib/security/rate-limit';
 import { signSessionToken, verifySignedSessionToken } from '@/lib/auth/session';
 
 describe('SSRF Guard', () => {
@@ -33,6 +33,20 @@ describe('Rate Limiter', () => {
     const third = checkRateLimit(key, 2, 60_000);
     expect(third.allowed).toBe(false);
     expect(third.remaining).toBe(0);
+  });
+
+  it('falls back to memory backend when Upstash credentials are missing', async () => {
+    const prevUrl = process.env.UPSTASH_REDIS_REST_URL;
+    const prevToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+    delete process.env.UPSTASH_REDIS_REST_URL;
+    delete process.env.UPSTASH_REDIS_REST_TOKEN;
+
+    const res = await checkDistributedRateLimit(`dist-${Date.now()}`, 5, 60_000);
+    expect(res.allowed).toBe(true);
+    expect(res.backend).toBe('memory');
+
+    if (prevUrl) process.env.UPSTASH_REDIS_REST_URL = prevUrl;
+    if (prevToken) process.env.UPSTASH_REDIS_REST_TOKEN = prevToken;
   });
 });
 

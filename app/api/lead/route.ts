@@ -21,10 +21,22 @@ export async function POST(request: Request) {
   try {
     const forwardedFor = request.headers.get('x-forwarded-for') || 'local';
     const rate = await checkDistributedRateLimit(`lead:${forwardedFor}`, 15, 60_000);
+    const rateHeaders = {
+      'X-RateLimit-Limit': '15',
+      'X-RateLimit-Remaining': String(rate.remaining),
+      'X-RateLimit-Reset': String(Math.ceil(rate.resetAt / 1000)),
+    };
     if (!rate.allowed) {
+      const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
       return NextResponse.json(
         { success: false, error: 'Too many requests. Please try again in a minute.' },
-        { status: 429 }
+        {
+          status: 429,
+          headers: {
+            ...rateHeaders,
+            'Retry-After': String(retryAfter),
+          },
+        }
       );
     }
 
@@ -63,11 +75,11 @@ export async function POST(request: Request) {
     logger.info(`Starting automation workflow for lead ${leadId}...`);
 
     // STEP 2: Scrape website data (SSRF-protected)
-    await updateLeadForStore(leadId, { reportStatus: 'scraping' }, session?.uid);
+    await updateLeadForStore(leadId, { reportStatus: 'scraping' });
     const scrapedData = await scrapeWebsite(leadData.websiteUrl, leadData.companyName, leadData.industry);
 
     // STEP 3: Generate AI Analysis
-    await updateLeadForStore(leadId, { reportStatus: 'analyzing', scrapedData }, session?.uid);
+    await updateLeadForStore(leadId, { reportStatus: 'analyzing', scrapedData });
     const aiAnalysis = await generateAIAnalysis(
       leadData.companyName,
       leadData.industry,
@@ -77,7 +89,7 @@ export async function POST(request: Request) {
     );
 
     // STEP 4: Generate Premium PDF
-    await updateLeadForStore(leadId, { reportStatus: 'generating_pdf', aiAnalysis }, session?.uid);
+    await updateLeadForStore(leadId, { reportStatus: 'generating_pdf', aiAnalysis });
     const pdfHtml = getPdfHtmlTemplate(leadData, scrapedData, aiAnalysis);
     const pdfBuffer = await generatePdfBuffer(pdfHtml);
 
@@ -116,19 +128,15 @@ export async function POST(request: Request) {
       pdfUrl,
       driveFileId: driveResult.fileId,
     };
-    await updateLeadForStore(
-      leadId,
-      {
-        reportStatus: 'completed',
-        emailStatus,
-        pdfArchiveStatus,
-        scrapedData,
-        aiAnalysis,
-        pdfUrl,
-        driveFileId: driveResult.fileId,
-      },
-      session?.uid
-    );
+    await updateLeadForStore(leadId, {
+      reportStatus: 'completed',
+      emailStatus,
+      pdfArchiveStatus,
+      scrapedData,
+      aiAnalysis,
+      pdfUrl,
+      driveFileId: driveResult.fileId,
+    });
     await appendLeadToSheet(finalLeadState);
 
     logger.success(`Automation workflow completed successfully for lead ${leadId}.`);

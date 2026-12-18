@@ -21,5 +21,8 @@ export default defineConfig({
     url: 'http://127.0.0.1:3100',
     reuseExistingServer: false,
     timeout: 120_000,
+    env: {
+      ALLOW_LOCAL_STORAGE: 'true',
+    },
   },
 });

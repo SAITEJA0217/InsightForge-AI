@@ -51,11 +51,12 @@ export async function checkDistributedRateLimit(
     return checkRateLimit(key, limit, windowMs);
   }
 
+  const baseUrl = url.replace(/\/+$/, '');
   const windowSec = Math.max(1, Math.ceil(windowMs / 1000));
   const redisKey = `ratelimit:${key}`;
 
   try {
-    const res = await fetch(`${url}/pipeline`, {
+    const res = await fetch(`${baseUrl}/pipeline`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -64,6 +65,7 @@ export async function checkDistributedRateLimit(
       body: JSON.stringify([
         ['INCR', redisKey],
         ['EXPIRE', redisKey, windowSec, 'NX'],
+        ['TTL', redisKey],
       ]),
     });
 
@@ -71,9 +73,14 @@ export async function checkDistributedRateLimit(
       return checkRateLimit(key, limit, windowMs);
     }
 
-    const data = (await res.json()) as Array<{ result?: number }>;
-    const count = Number(data?.[0]?.result ?? 1);
-    const resetAt = Date.now() + windowMs;
+    const data = (await res.json()) as Array<{ result?: number; error?: string }>;
+    if (!Array.isArray(data) || data[0]?.error || typeof data[0]?.result !== 'number') {
+      return checkRateLimit(key, limit, windowMs);
+    }
+
+    const count = data[0].result;
+    const ttlSec = typeof data[2]?.result === 'number' && data[2].result > 0 ? data[2].result : windowSec;
+    const resetAt = Date.now() + ttlSec * 1000;
 
     return {
       allowed: count <= limit,
