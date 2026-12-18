@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+
+export const runtime = 'nodejs';
 import fs from 'fs/promises';
 import path from 'path';
 import { leadFormSchema } from '@/lib/validations';

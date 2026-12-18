@@ -35,6 +35,14 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+async function parseJsonResponse<T>(res: Response): Promise<T> {
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error(`Server returned non-JSON response (HTTP ${res.status}). Please check server logs.`);
+  }
+  return (await res.json()) as T;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<ClientSessionUser | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -109,7 +117,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ idToken, displayName: credential.user.displayName }),
         });
-        const data = await res.json();
+        const data = await parseJsonResponse<{
+          success: boolean;
+          error?: string;
+          user: ClientSessionUser;
+          profile: UserProfile;
+        }>(res);
         if (!res.ok || !data.success) {
           throw new Error(data.error || 'Failed to establish server session');
         }
@@ -123,7 +136,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password, mode: 'demo' }),
       });
-      const data = await res.json();
+      const data = await parseJsonResponse<{
+        success: boolean;
+        error?: string;
+        user: ClientSessionUser;
+        profile: UserProfile;
+      }>(res);
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Invalid email or password');
       }
@@ -153,7 +171,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             companyName: params.companyName,
           }),
         });
-        const data = await res.json();
+        const data = await parseJsonResponse<{
+          success: boolean;
+          error?: string;
+          user: ClientSessionUser;
+          profile: UserProfile;
+        }>(res);
         if (!res.ok || !data.success) {
           throw new Error(data.error || 'Failed to register user');
         }
@@ -167,7 +190,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(params),
       });
-      const data = await res.json();
+      const data = await parseJsonResponse<{
+        success: boolean;
+        error?: string;
+        user: ClientSessionUser;
+        profile: UserProfile;
+      }>(res);
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Registration failed');
       }

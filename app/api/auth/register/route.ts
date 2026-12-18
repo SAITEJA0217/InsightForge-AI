@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+
+export const runtime = 'nodejs';
 import { createSessionCookieValue, SESSION_COOKIE_NAME } from '@/lib/auth/session';
 import { upsertUserProfile } from '@/lib/db/users';
 import { isFirebaseAdminConfigured } from '@/lib/firebase/admin';

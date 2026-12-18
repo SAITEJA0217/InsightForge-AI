@@ -150,3 +150,14 @@ describe('PDF Route Auth & Path Traversal Guard', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('Firebase Admin CJS/ESM & Auth Route Regression', () => {
+  it('loads jwks-rsa and firebase-admin via CommonJS require without ERR_REQUIRE_ESM', async () => {
+    const { createRequire } = await import('module');
+    const req = createRequire(import.meta.url);
+    const jwks = req('jwks-rsa');
+    const fbAdminAuth = req('firebase-admin/auth');
+    expect(jwks).toBeDefined();
+    expect(typeof fbAdminAuth.getAuth).toBe('function');
+  });
+});

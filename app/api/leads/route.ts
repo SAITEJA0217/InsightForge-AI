@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+
+export const runtime = 'nodejs';
 import { getServerSession, isAdminSession } from '@/lib/auth/session';
 import { getAllLeadsForAdmin } from '@/lib/db/leads';
 import { adminLeadsQuerySchema } from '@/lib/validations';
