@@ -5,7 +5,7 @@ import { leadFormSchema } from '@/lib/validations';
 import { getServerSession } from '@/lib/auth/session';
 import { saveLeadForStore, updateLeadForStore } from '@/lib/db/leads';
 import { getWritableDataDir } from '@/lib/db/paths';
-import { checkRateLimit } from '@/lib/security/rate-limit';
+import { checkDistributedRateLimit } from '@/lib/security/rate-limit';
 import { scrapeWebsite } from '@/lib/scraper';
 import { generateAIAnalysis } from '@/lib/gemini';
 import { getPdfHtmlTemplate } from '@/templates/pdfTemplate';
@@ -20,7 +20,7 @@ import { logger } from '@/utils/logger';
 export async function POST(request: Request) {
   try {
     const forwardedFor = request.headers.get('x-forwarded-for') || 'local';
-    const rate = checkRateLimit(`lead:${forwardedFor}`, 15, 60_000);
+    const rate = await checkDistributedRateLimit(`lead:${forwardedFor}`, 15, 60_000);
     if (!rate.allowed) {
       return NextResponse.json(
         { success: false, error: 'Too many requests. Please try again in a minute.' },

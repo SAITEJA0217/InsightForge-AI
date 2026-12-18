@@ -8,10 +8,12 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:smoke": "playwright test tests/e2e/production-smoke.spec.ts"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
+    "@sparticuz/chromium": "^158.0.1",
     "axios": "^1.16.1",
     "cheerio": "^1.2.0",
     "clsx": "^2.1.1",
@@ -22,6 +24,7 @@
     "lucide-react": "^1.16.0",
     "next": "16.2.6",
     "puppeteer": "^24.43.1",
+    "puppeteer-core": "^26.3.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "recharts": "^3.11.3",
