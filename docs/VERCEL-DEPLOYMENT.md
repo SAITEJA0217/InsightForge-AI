@@ -32,3 +32,9 @@
 
 1. In Vercel Dashboard -> **Deployments**, promote the previous known-good deployment to Production (`Instant Rollback`).
 2. If Firestore rules were updated, restore the previous ruleset from Git tag/commit (`git checkout <prev-commit> -- firestore.rules && firebase deploy --only firestore:rules`).
+
+## 5. Staging Preview Deployment Workflow
+
+1. **Branch Separation**: `staging` is the staging branch (triggers Vercel **Preview** deployments); `main` is reserved for **Production** deployments.
+2. **Environment Scope**: Preview deployments read only Vercel **Preview** environment variables (pointing to `insightforge-staging`), keeping production credentials isolated.
+3. **Verification Gate**: Push commits to `origin/staging`, wait for Vercel's automatic Preview build, and run live staging smoke tests against the Preview URL before merging or pushing to `main`.
