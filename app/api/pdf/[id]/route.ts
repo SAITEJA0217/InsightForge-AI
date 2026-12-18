@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import fs from 'fs/promises';
 import path from 'path';
+import { getServerSession, isAdminSession } from '@/lib/auth/session';
 import { getLeadById } from '@/lib/storage';
+import { getLeadByIdForUser } from '@/lib/db/leads';
 import { getWritableDataDir } from '@/lib/db/paths';
 import { getPdfHtmlTemplate } from '@/templates/pdfTemplate';
 import { generatePdfBuffer } from '@/lib/puppeteer';
@@ -11,6 +13,11 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const session = await getServerSession();
+  if (!session) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
+
   const resolvedParams = await params;
   const id = resolvedParams.id;
 
@@ -19,6 +26,19 @@ export async function GET(
   }
 
   try {
+    const admin = isAdminSession(session);
+    const ownedLead = admin
+      ? await getLeadById(id)
+      : await getLeadByIdForUser(id, session.uid, session.authMode === 'demo');
+
+    if (!ownedLead) {
+      const existsAnywhere = await getLeadById(id);
+      if (existsAnywhere) {
+        return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+      }
+      return NextResponse.json({ success: false, error: 'PDF not found' }, { status: 404 });
+    }
+
     logger.info(`Serving PDF for lead ID: ${id}`);
     const dataDir = await getWritableDataDir();
     const pdfDir = path.join(dataDir, 'pdfs');
@@ -34,12 +54,11 @@ export async function GET(
       });
     } catch {
       logger.warn(`PDF file not found on disk for ${id}. Attempting on-the-fly generation...`);
-      const lead = await getLeadById(id);
-      if (!lead || !lead.scrapedData || !lead.aiAnalysis) {
+      if (!ownedLead.scrapedData || !ownedLead.aiAnalysis) {
         return NextResponse.json({ success: false, error: 'PDF not found and cannot be generated' }, { status: 404 });
       }
 
-      const pdfHtml = getPdfHtmlTemplate(lead, lead.scrapedData, lead.aiAnalysis);
+      const pdfHtml = getPdfHtmlTemplate(ownedLead, ownedLead.scrapedData, ownedLead.aiAnalysis);
       const pdfBuffer = await generatePdfBuffer(pdfHtml);
 
       await fs.mkdir(pdfDir, { recursive: true });

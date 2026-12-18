@@ -1,18 +1,23 @@
 import { google } from 'googleapis';
 import { Lead } from '../types';
 import { logger } from '../utils/logger';
+import { classifyIntegrationError, IntegrationResult } from './integrations/status';
 
 /**
  * Google Sheets API Integration
  */
-export async function appendLeadToSheet(lead: Lead): Promise<{ success: boolean; message: string }> {
+export async function appendLeadToSheet(lead: Lead): Promise<IntegrationResult> {
   const spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
   const clientEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
   const privateKey = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, '\n');
 
   if (!spreadsheetId || !clientEmail || !privateKey) {
     logger.warn('Google Sheets credentials missing in environment. Sheet append skipped.');
-    return { success: false, message: 'Google Sheets credentials are not configured' };
+    return {
+      success: false,
+      status: 'missing_credentials',
+      message: 'Google Sheets credentials are not configured',
+    };
   }
 
   try {
@@ -48,10 +53,14 @@ export async function appendLeadToSheet(lead: Lead): Promise<{ success: boolean;
     });
 
     logger.success(`Successfully appended lead ${lead.id} to Google Sheet.`);
-    return { success: true, message: 'Appended to Google Sheets successfully' };
+    return { success: true, status: 'real_success', message: 'Appended to Google Sheets successfully' };
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : 'Unknown error';
     logger.error(`Google Sheets append failed: ${msg}`);
-    return { success: false, message: msg };
+    return {
+      success: false,
+      status: classifyIntegrationError(error),
+      message: msg,
+    };
   }
 }

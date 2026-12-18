@@ -1,29 +1,24 @@
 # Security Audit — InsightForge AI
 
-## 1. Security Incident Investigation (`postcss.config.mjs`)
+## 1. Security Incident Closure (`postcss.config.mjs`)
 
-- **Status**: Resolved in working tree (`postcss.config.mjs` cleaned); historical commit `e915855` remains in Git history.
-- **Evidence**:
-  - Commit `e915855` (`Initial commit: InsightForge AI complete platform`, authored `2026-05-18`) contained an obfuscated EtherHiding / C2 payload appended to line 11 of `postcss.config.mjs`.
-  - The payload queried Ethereum RPC endpoints (`1rpc.io`, `eth.drpc.org`, `ethereum-rpc.publicnode.com`, `eth-mainnet.public.blastapi.io`) and attempted to decode/execute remote payloads via `eval` and `child_process.spawn('node', ['-i'])`.
-  - Full-repo scan across `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.json` (excluding `node_modules`, `.next`, `.git`) for `eval(`, `new Function`, `child_process`, `atob(`, `fromCharCode`, `1rpc`, `eth_getBlock`, and `x-payload-b64` returned **0 matches**.
-  - No `.env*` files were committed in `e915855` or working tree.
-  - No `process.env` references exist in `components/` or `app/` client components.
-- **Test Performed**:
-  - Static inspection of `git log --all --stat`, `postcss.config.mjs`, and PowerShell `Select-String` pattern scan across all source/config files.
-  - Re-ran Vitest after cleaning `postcss.config.mjs` (previously failed with `AggregateError: ENOTFOUND 1rpc.io`).
-- **Actual Result**:
-  - Pattern scan returned 0 matches. Vitest ran cleanly with 4 test files (14 tests) passing.
-- **Remaining Risk & Recommendations**:
-  1. **Credential Rotation**: Any developer machine that previously ran `npm run dev` or `npm run build` against commit `e915855` should be treated as potentially exposed; rotate `GEMINI_API_KEY`, `RESEND_API_KEY`, `GOOGLE_PRIVATE_KEY`, `FIREBASE_PRIVATE_KEY`, and `AUTH_SECRET` before production use.
-  2. **Git History**: Commit `e915855` still holds the original `postcss.config.mjs` in Git history unless history is rewritten (`git filter-repo`).
+- **Classification**: **Verified** (working tree remediated; Git history audited)
+- **Scope & History**:
+  - `e915855` (`Initial commit: InsightForge AI complete platform`) is the root commit (`git rev-list --parents -n 1 e915855` shows no parent).
+  - Reachable commits on `main`: `e915855`, `251cde4`, `26d4df6`. Branches: `main`, `remotes/origin/main`. Tag: `checkpoint/pre-saas-upgrade` (`e915855`).
+  - `e915855:postcss.config.mjs` contained an obfuscated EtherHiding / C2 payload on line 11 querying Ethereum RPCs (`1rpc.io`, `eth.drpc.org`, `ethereum-rpc.publicnode.com`, `eth-mainnet.public.blastapi.io`) and executing remote code via `eval` and `child_process.spawn('node', ['-i'])`.
+  - Full-repo scan across `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.json` (excluding `node_modules`, `.next`, `.git`) for `eval(`, `new Function`, `child_process`, `atob(`, `fromCharCode`, `1rpc`, `eth_getBlock`, `x-payload-b64` returned **0 matches**.
+  - `.github/workflows/ci.yml`, `package.json` scripts, and `next.config.ts` were inspected and contain no suspicious commands.
+- **Operational Requirement — Credential Rotation**:
+  - Any machine that executed `npm run dev` or `npm run build` against `e915855` must rotate `GEMINI_API_KEY`, `RESEND_API_KEY`, `GOOGLE_PRIVATE_KEY`, `FIREBASE_PRIVATE_KEY`, and `AUTH_SECRET` before production deployment.
 
-## 2. Application Security Controls
+## 2. Authorization, Ownership & Security Controls
 
-| Control | Status | Evidence | Remaining Risk |
+| Control | Classification | Evidence | Remaining Risk |
 | --- | --- | --- | --- |
-| SSRF Protection | Verified | `lib/security/ssrf.ts`, `lib/scraper.ts` (blocks private/loopback/metadata IPs, `localhost`, `.local`, `.internal`, non-HTTP(S), credentials, redirects) | DNS rebinding between `dns.lookup` and `axios.get` |
-| Rate Limiting | Verified | `lib/security/rate-limit.ts` applied on `POST /api/lead` (15 req/min) | In-memory store; resets per serverless cold start (use Redis/Upstash for multi-instance prod) |
-| Path Traversal Guard | Verified | `app/api/pdf/[id]/route.ts` enforces `/^[a-zA-Z0-9_-]+$/` | None |
-| Session Cookie Security | Verified | `lib/auth/session.ts`, `app/api/auth/session/route.ts` (`HttpOnly`, `SameSite=Lax`, `Secure` on HTTPS, HMAC-SHA256 / Firebase Admin) | Demo auth fallback is active when Firebase Admin keys are unset |
-| Legacy Admin Endpoint | **Action Required for Prod** | `app/admin/page.tsx`, `GET /api/leads`, `GET /api/leads/[id]` remain unauthenticated to preserve existing assessment workflow | Must add admin role authorization before exposing `/admin` on public production |
+| Admin Authorization (`/admin`, `/api/leads`, `/api/leads/[id]`) | **Verified** | `lib/auth/session.ts` (`isAdminSession`), `proxy.ts`, `app/admin/page.tsx`, `app/api/leads/route.ts`, `app/api/leads/[id]/route.ts` | Requires `ADMIN_EMAILS` or Firebase custom claim `admin: true` in prod |
+| Privilege Escalation Guard (`PATCH /api/profile`) | **Verified** | `app/api/profile/route.ts` prevents setting `role` to `'admin'` | None |
+| Report & PDF Ownership (`/api/pdf/[id]`, `/preview/[id]`) | **Verified** | `app/api/pdf/[id]/route.ts`, `app/preview/[id]/page.tsx` enforce `401` unauth, `403` non-owner/non-admin, and regex `/^[a-zA-Z0-9_-]+$/` | None |
+| SSRF Protection | **Verified** | `lib/security/ssrf.ts`, `lib/scraper.ts` | DNS rebinding window between lookup and fetch |
+| Rate Limiting | **Partially verified** | `lib/security/rate-limit.ts` on `POST /api/lead` | In-memory bucket resets across serverless instances |
+| Firestore Security Rules | **Partially verified** | `firestore.rules` enforces `request.auth != null` and owner `uid` | Not executed against a live Firestore emulator/project |

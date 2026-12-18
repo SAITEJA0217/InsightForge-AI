@@ -1,32 +1,30 @@
 # Production Readiness Report — InsightForge AI
 
-## 1. Database & Filesystem Dependency Audit
+## 1. Readiness Classification
 
-| Component | Production Store (Configured) | Fallback / Ephemeral Store | Readiness Status |
+| Area | Classification | Evidence | Remaining Blocker / Risk |
 | --- | --- | --- | --- |
-| User Profiles (`lib/db/users.ts`) | Firestore `users/{uid}` | `data/users.json` (or `/tmp/insightforge-data/users.json`) | **Ready** when `FIREBASE_*` env vars are set |
-| AI Chat History (`lib/db/chats.ts`) | Firestore `users/{uid}/chats/default` | `data/chats.json` (or `/tmp/insightforge-data/chats.json`) | **Ready** when `FIREBASE_*` env vars are set |
-| User Leads (`lib/db/leads.ts`) | Firestore `leads/{id}` | `data/leads.json` (via `lib/storage.ts`) | **Ready** when `FIREBASE_*` env vars are set |
-| Legacy Admin Leads (`lib/storage.ts`) | Local JSON (`data/leads.json` or `/tmp`) | Same | **Warning**: Legacy `/api/leads` reads local JSON; migrate `/api/leads` to Firestore + admin auth for multi-instance prod |
-| Generated PDFs (`app/api/lead/route.ts`, `app/api/pdf/[id]/route.ts`) | Ephemeral disk (`data/pdfs` or `/tmp/insightforge-data/pdfs`) | Regenerated on-the-fly by `/api/pdf/[id]` | **Acceptable** with on-the-fly regeneration; object storage (GCS/S3/Firebase Storage) recommended for scale |
+| Admin & SaaS Authorization | **Verified** | `/admin`, `/api/leads`, `/api/pdf/[id]`, `/preview/[id]`, `/api/analytics`, `/api/assistant`, `/api/reports`, `/api/profile` all enforce server-side auth & ownership/admin checks | Configure `ADMIN_EMAILS` or Firebase `admin: true` claims in prod |
+| Firestore Persistence | **Blocked by missing credentials** | `lib/db/users.ts`, `lib/db/leads.ts`, `lib/db/chats.ts`, `firestore.rules` implemented | Live Firebase Admin credentials not configured in this environment |
+| Legacy Admin Storage (`lib/storage.ts`) | **Partially verified** | Uses writable `data/leads.json` or `/tmp` fallback | For multi-instance serverless prod, migrate `GET /api/leads` to query Firestore `leads` directly |
+| PDF Generation (`lib/puppeteer.ts`) | **Partially verified** | `vercel.json` sets `maxDuration: 60`; `next.config.ts` externalizes `puppeteer` | Serverless Linux deployments require `PUPPETEER_EXECUTABLE_PATH` (e.g., `@sparticuz/chromium`) |
+| CI/CD Pipeline | **Verified** | `.github/workflows/ci.yml`, `vercel.json`, `.env.example` | Not yet triggered on GitHub remote |
+| Live Cloud Deployment | **Not verified** | No Vercel/Firebase deployment executed | Blocked until production env vars & rotated credentials are set |
 
-## 2. Deployment & Puppeteer Constraints
+## 2. Production Environment Variable Checklist
 
-- **Vercel Configuration (`vercel.json`)**: `maxDuration: 60` configured for `app/api/lead/route.ts` and `app/api/pdf/[id]/route.ts`.
-- **Next.js Config (`next.config.ts`)**: `serverExternalPackages: ["puppeteer", "firebase-admin"]` prevents bundler symlink/junction issues.
-- **Puppeteer on Serverless**: Standard `puppeteer` bundles a ~150MB Chromium binary which may exceed Vercel's serverless function bundle limit unless `PUPPETEER_EXECUTABLE_PATH` points to an external/chromium-min layer (e.g., `@sparticuz/chromium`). `lib/puppeteer.ts` falls back to a minimal valid PDF buffer if Chromium cannot launch.
-- **GitHub Actions (`.github/workflows/ci.yml`)**: Runs `npm ci`, `npx tsc --noEmit`, `npm run lint`, `npm test`, and `npm run build` on `push`/`pull_request` to `main`.
-
-## 3. Production Environment Variable Checklist
-
-- [ ] `AUTH_SECRET` (strong 32+ char random secret)
-- [ ] `GEMINI_API_KEY` (rotated server-side key)
+- [ ] `AUTH_SECRET` (32+ char random secret)
+- [ ] `ADMIN_EMAILS` (comma-separated admin emails)
+- [ ] `GEMINI_API_KEY` (rotated)
 - [ ] `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`
-- [ ] `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` (rotated service account)
+- [ ] `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` (rotated)
 - [ ] `RESEND_API_KEY` (rotated)
 - [ ] `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY`, `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_DRIVE_FOLDER_ID` (rotated)
-- [ ] `PUPPETEER_EXECUTABLE_PATH` (if deploying Puppeteer to serverless Linux)
+- [ ] `PUPPETEER_EXECUTABLE_PATH` (for serverless Chromium)
 
-## 4. Deployment Gate
+## 3. Go / No-Go Recommendation
 
-- **Live Cloud Deployment**: **Not Executed** (no Firebase/Vercel/Resend/Gemini production credentials present in this environment). Do not mark production deployment complete until env vars are configured, `firestore.rules` are deployed, and the smoke test checklist in `docs/DEPLOYMENT.md` passes on the live URL.
+**NO-GO for immediate public deployment** until:
+1. Production Firebase, Gemini, Resend, and Google credentials are rotated and configured in Vercel/hosting env vars.
+2. `firestore.rules` is deployed and verified against the live Firebase project.
+3. `PUPPETEER_EXECUTABLE_PATH` (or `@sparticuz/chromium`) is configured if PDF generation is required on serverless.

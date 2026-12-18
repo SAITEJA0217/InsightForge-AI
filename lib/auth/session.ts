@@ -10,6 +10,7 @@ export interface SessionUser {
   email: string;
   displayName: string;
   authMode: 'firebase' | 'demo';
+  isAdmin?: boolean;
   exp: number;
 }
 
@@ -78,6 +79,7 @@ export async function createSessionCookieValue(params: {
         email: decoded.email || '',
         displayName: decoded.name || decoded.email?.split('@')[0] || 'User',
         authMode: 'firebase',
+        isAdmin: Boolean(decoded.admin === true || decoded.role === 'admin'),
         exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
       },
     };
@@ -115,6 +117,7 @@ export async function verifySessionCookieValue(rawValue: string | undefined): Pr
         email: decoded.email || '',
         displayName: decoded.name || decoded.email?.split('@')[0] || 'User',
         authMode: 'firebase',
+        isAdmin: Boolean(decoded.admin === true || decoded.role === 'admin'),
         exp: decoded.exp,
       };
     } catch {
@@ -133,4 +136,37 @@ export async function getServerSession(): Promise<SessionUser | null> {
   const cookieStore = await cookies();
   const raw = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   return verifySessionCookieValue(raw);
+}
+
+export function isAdminSession(session: SessionUser | null): boolean {
+  if (!session) return false;
+  if (session.isAdmin) return true;
+
+  const adminEmails = (process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (adminEmails.includes(session.email.toLowerCase())) {
+    return true;
+  }
+
+  if (
+    session.authMode === 'demo' &&
+    process.env.NODE_ENV !== 'production' &&
+    session.email.toLowerCase() === 'admin@insightforge.ai'
+  ) {
+    return true;
+  }
+
+  // Allow designated demo admin email when Firebase Admin is not configured
+  if (
+    session.authMode === 'demo' &&
+    !isFirebaseAdminConfigured() &&
+    session.email.toLowerCase() === 'admin@insightforge.ai'
+  ) {
+    return true;
+  }
+
+  return false;
 }

@@ -1,6 +1,7 @@
 import { google } from 'googleapis';
 import { Readable } from 'stream';
 import { logger } from '../utils/logger';
+import { classifyIntegrationError, IntegrationResult } from './integrations/status';
 
 /**
  * Google Drive API Integration
@@ -8,14 +9,18 @@ import { logger } from '../utils/logger';
 export async function uploadPdfToDrive(
   fileName: string,
   pdfBuffer: Buffer
-): Promise<{ success: boolean; fileId?: string; message: string }> {
+): Promise<IntegrationResult> {
   const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID;
   const clientEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
   const privateKey = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, '\n');
 
   if (!folderId || !clientEmail || !privateKey) {
     logger.warn('Google Drive credentials missing in environment. PDF archival skipped.');
-    return { success: false, message: 'Google Drive credentials are not configured' };
+    return {
+      success: false,
+      status: 'missing_credentials',
+      message: 'Google Drive credentials are not configured',
+    };
   }
 
   try {
@@ -51,10 +56,19 @@ export async function uploadPdfToDrive(
     });
 
     logger.success(`Successfully uploaded ${fileName} to Google Drive. File ID: ${response.data.id}`);
-    return { success: true, fileId: response.data.id || undefined, message: 'Uploaded to Google Drive successfully' };
+    return {
+      success: true,
+      status: 'real_success',
+      fileId: response.data.id || undefined,
+      message: 'Uploaded to Google Drive successfully',
+    };
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : 'Unknown error';
     logger.error(`Google Drive upload failed: ${msg}`);
-    return { success: false, message: msg };
+    return {
+      success: false,
+      status: classifyIntegrationError(error),
+      message: msg,
+    };
   }
 }

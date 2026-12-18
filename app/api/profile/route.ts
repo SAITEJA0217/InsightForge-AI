@@ -35,9 +35,13 @@ export async function PATCH(request: Request) {
       );
     }
 
+    const safeRole =
+      parsed.data.role?.trim().toLowerCase() === 'admin' ? 'Member' : parsed.data.role;
+
     const updated = await upsertUserProfile(session.uid, {
       email: session.email,
       ...parsed.data,
+      role: safeRole,
     });
 
     return NextResponse.json({ success: true, profile: updated });
