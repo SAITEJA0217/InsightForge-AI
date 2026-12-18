@@ -42,3 +42,8 @@ next-env.d.ts
 branch_structure.json
 temp_auto_push.bat
 temp_interactive_push.bat
+
+# local backups & runtime test data
+data/*.backup.json
+data/users.json
+data/chats.json

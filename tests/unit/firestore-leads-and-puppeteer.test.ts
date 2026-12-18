@@ -85,21 +85,26 @@ describe('Firestore Lead Storage (Mocked Admin SDK — NOT Live Firestore)', () 
     vi.unstubAllEnvs();
   });
 
-  it('prevents duplicate imports during migration from JSON to Firestore', async () => {
+  it('prevents duplicate imports and supports dry-run reconciliation in migration', async () => {
     const setMock = vi.fn().mockResolvedValue(undefined);
-    const getMock = vi.fn().mockResolvedValue({ exists: true });
+    const getDocMock = vi.fn().mockResolvedValue({ exists: true });
+    const getColMock = vi.fn().mockResolvedValue({ size: 2 });
 
     const mockDb = {
       collection: vi.fn(() => ({
-        doc: vi.fn(() => ({ get: getMock, set: setMock })),
+        get: getColMock,
+        doc: vi.fn(() => ({ get: getDocMock, set: setMock })),
       })),
     };
 
     vi.spyOn(adminModule, 'isFirebaseAdminConfigured').mockReturnValue(true);
     vi.spyOn(adminModule, 'getAdminDb').mockReturnValue(mockDb as unknown as ReturnType<typeof adminModule.getAdminDb>);
 
-    const result = await migrateLocalLeadsToFirestore();
-    expect(result.total).toBeGreaterThanOrEqual(1);
+    const result = await migrateLocalLeadsToFirestore({ dryRun: true });
+    expect(result.dryRun).toBe(true);
+    expect(result.sourceCount).toBeGreaterThanOrEqual(1);
+    expect(result.destinationCountBefore).toBe(2);
+    expect(result.destinationCountAfter).toBe(2);
     expect(result.skipped).toBe(result.total);
     expect(result.imported).toBe(0);
     expect(setMock).not.toHaveBeenCalled();
