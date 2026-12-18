@@ -1,0 +1,238 @@
+'use client';
+
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import {
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut as firebaseSignOut,
+} from 'firebase/auth';
+import { getFirebaseAuth, isFirebaseClientConfigured } from '@/lib/firebase/client';
+import { UserProfile } from '@/types';
+
+export interface ClientSessionUser {
+  uid: string;
+  email: string;
+  displayName: string;
+  authMode: 'firebase' | 'demo';
+}
+
+interface AuthContextValue {
+  user: ClientSessionUser | null;
+  profile: UserProfile | null;
+  loading: boolean;
+  firebaseEnabled: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  register: (params: {
+    displayName: string;
+    email: string;
+    password: string;
+    companyName?: string;
+  }) => Promise<void>;
+  loginDemo: () => Promise<void>;
+  logout: () => Promise<void>;
+  refreshSession: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<ClientSessionUser | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const firebaseEnabled = isFirebaseClientConfigured();
+
+  const refreshSession = useCallback(async () => {
+    try {
+      const res = await fetch('/api/auth/session', { cache: 'no-store' });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          authenticated: boolean;
+          user: ClientSessionUser | null;
+          profile: UserProfile | null;
+        };
+        setUser(data.user);
+        setProfile(data.profile);
+      } else {
+        setUser(null);
+        setProfile(null);
+      }
+    } catch {
+      setUser(null);
+      setProfile(null);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/auth/session', { cache: 'no-store' })
+      .then(async (res) => {
+        if (!active) return;
+        if (res.ok) {
+          const data = (await res.json()) as {
+            authenticated: boolean;
+            user: ClientSessionUser | null;
+            profile: UserProfile | null;
+          };
+          if (active) {
+            setUser(data.user);
+            setProfile(data.profile);
+          }
+        } else {
+          setUser(null);
+          setProfile(null);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setUser(null);
+          setProfile(null);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const auth = getFirebaseAuth();
+      if (firebaseEnabled && auth) {
+        const credential = await signInWithEmailAndPassword(auth, email, password);
+        const idToken = await credential.user.getIdToken();
+        const res = await fetch('/api/auth/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken, displayName: credential.user.displayName }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Failed to establish server session');
+        }
+        setUser(data.user);
+        setProfile(data.profile);
+        return;
+      }
+
+      const res = await fetch('/api/auth/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, mode: 'demo' }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Invalid email or password');
+      }
+      setUser(data.user);
+      setProfile(data.profile);
+    },
+    [firebaseEnabled]
+  );
+
+  const register = useCallback(
+    async (params: {
+      displayName: string;
+      email: string;
+      password: string;
+      companyName?: string;
+    }) => {
+      const auth = getFirebaseAuth();
+      if (firebaseEnabled && auth) {
+        const credential = await createUserWithEmailAndPassword(auth, params.email, params.password);
+        const idToken = await credential.user.getIdToken();
+        const res = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            idToken,
+            displayName: params.displayName,
+            companyName: params.companyName,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Failed to register user');
+        }
+        setUser(data.user);
+        setProfile(data.profile);
+        return;
+      }
+
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(params),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Registration failed');
+      }
+      setUser(data.user);
+      setProfile(data.profile);
+    },
+    [firebaseEnabled]
+  );
+
+  const loginDemo = useCallback(async () => {
+    const res = await fetch('/api/auth/session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'demo@insightforge.ai',
+        password: 'demo-password',
+        displayName: 'Demo Workspace User',
+        mode: 'demo',
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'Failed to start demo session');
+    }
+    setUser(data.user);
+    setProfile(data.profile);
+  }, []);
+
+  const logout = useCallback(async () => {
+    const auth = getFirebaseAuth();
+    if (firebaseEnabled && auth) {
+      try {
+        await firebaseSignOut(auth);
+      } catch {
+        // Ignore client sign-out error and clear server cookie
+      }
+    }
+    await fetch('/api/auth/session', { method: 'DELETE' });
+    setUser(null);
+    setProfile(null);
+  }, [firebaseEnabled]);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        profile,
+        loading,
+        firebaseEnabled,
+        login,
+        register,
+        loginDemo,
+        logout,
+        refreshSession,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return ctx;
+}

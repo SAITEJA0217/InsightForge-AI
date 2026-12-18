@@ -2,9 +2,18 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Sparkles, Globe, Share2, MessageSquare, ArrowUpRight } from 'lucide-react';
 
+const WORKSPACE_PREFIXES = ['/dashboard', '/analytics', '/ai-assistant', '/reports', '/settings', '/profile'];
+
 export default function Footer() {
+  const pathname = usePathname();
+
+  if (WORKSPACE_PREFIXES.some((prefix) => pathname?.startsWith(prefix))) {
+    return null;
+  }
+
   return (
     <footer className="w-full border-t border-slate-800/80 bg-slate-950 text-slate-400 py-16 relative overflow-hidden z-10">
       

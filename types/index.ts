@@ -54,6 +54,7 @@ export interface AIAnalysis {
 
 export interface Lead {
   id: string;
+  userId?: string;
   fullName: string;
   email: string;
   companyName: string;
@@ -70,4 +71,62 @@ export interface Lead {
   pdfUrl?: string;
   driveFileId?: string;
   error?: string;
+}
+
+export interface UserProfile {
+  uid: string;
+  email: string;
+  displayName: string;
+  companyName?: string;
+  role?: string;
+  photoURL?: string;
+  plan?: 'starter' | 'pro' | 'enterprise';
+  notificationsEnabled?: boolean;
+  weeklyDigestEnabled?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+  source?: 'gemini' | 'fallback';
+}
+
+export interface AnalyticsSnapshot {
+  isDemo: boolean;
+  range: '7d' | '30d' | '90d' | '12m';
+  kpis: {
+    mrr: number;
+    mrrChange: number;
+    activeUsers: number;
+    activeUsersChange: number;
+    conversionRate: number;
+    conversionRateChange: number;
+    transactions: number;
+    transactionsChange: number;
+  };
+  revenueSeries: {
+    label: string;
+    revenue: number;
+    users: number;
+    conversions: number;
+  }[];
+  channelBreakdown: {
+    channel: string;
+    leads: number;
+    conversionRate: number;
+    revenue: number;
+  }[];
+  recentActivity: {
+    id: string;
+    actor: string;
+    action: string;
+    target: string;
+    amount?: number;
+    status: 'completed' | 'pending' | 'warning';
+    timestamp: string;
+  }[];
 }

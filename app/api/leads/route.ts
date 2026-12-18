@@ -7,10 +7,11 @@ export async function GET() {
     logger.info('Fetching all leads for admin dashboard...');
     const leads = await getLeads();
     return NextResponse.json({ success: true, leads });
-  } catch (error: any) {
-    logger.error(`Error fetching leads: ${error.message}`);
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : 'Failed to fetch leads';
+    logger.error(`Error fetching leads: ${msg}`);
     return NextResponse.json(
-      { success: false, error: 'Failed to fetch leads', message: error.message },
+      { success: false, error: 'Failed to fetch leads', message: msg },
       { status: 500 }
     );
   }

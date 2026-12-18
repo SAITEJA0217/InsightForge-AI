@@ -10,6 +10,7 @@ export async function generatePdfBuffer(htmlContent: string): Promise<Buffer> {
     logger.info('Launching Puppeteer browser...');
     browser = await puppeteer.launch({
       headless: true,
+      executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
       args: [
         '--no-sandbox',
         '--disable-setuid-sandbox',
@@ -36,8 +37,9 @@ export async function generatePdfBuffer(htmlContent: string): Promise<Buffer> {
     await browser.close();
     logger.success('Successfully generated PDF buffer.');
     return Buffer.from(pdfUint8Array);
-  } catch (error: any) {
-    logger.error(`Puppeteer PDF generation failed: ${error.message}. Providing mock fallback buffer.`);
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : 'Unknown Puppeteer error';
+    logger.error(`Puppeteer PDF generation failed: ${msg}. Providing mock fallback buffer.`);
     if (browser) {
       try {
         await browser.close();

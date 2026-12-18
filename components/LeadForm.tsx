@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { User, Mail, Building2, Globe, Briefcase, Target, AlertCircle, ArrowRight, CheckCircle2, Sparkles, Loader2, FileText, Bot, ExternalLink, Download } from 'lucide-react';
 import { leadFormSchema, LeadFormInput } from '../lib/validations';
+import { Lead } from '../types';
 import { useToast } from '../hooks/useToast';
 import { cn } from '../utils/cn';
 
@@ -25,7 +26,7 @@ export default function LeadForm() {
   const [errors, setErrors] = useState<Partial<Record<keyof LeadFormInput, string>>>({});
   const [loading, setLoading] = useState(false);
   const [workflowStep, setWorkflowStep] = useState<string>('');
-  const [completedLead, setCompletedLead] = useState<any | null>(null);
+  const [completedLead, setCompletedLead] = useState<Lead | null>(null);
 
   const industries = [
     'Artificial Intelligence',
@@ -97,8 +98,9 @@ export default function LeadForm() {
       setWorkflowStep('completed');
       setCompletedLead(data.data);
       success('Audit Complete!', 'Your personalized AI Growth Audit report has been generated and emailed.');
-    } catch (err: any) {
-      error('Automation Failure', err.message || 'An unexpected error occurred during processing.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'An unexpected error occurred during processing.';
+      error('Automation Failure', msg);
       setWorkflowStep('');
     } finally {
       setLoading(false);

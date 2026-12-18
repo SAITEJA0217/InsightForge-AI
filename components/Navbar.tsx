@@ -7,14 +7,21 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Menu, X, ArrowRight, ShieldCheck } from 'lucide-react';
 import { cn } from '../utils/cn';
 
+const WORKSPACE_PREFIXES = ['/dashboard', '/analytics', '/ai-assistant', '/reports', '/settings', '/profile'];
+
 export default function Navbar() {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  if (WORKSPACE_PREFIXES.some((prefix) => pathname?.startsWith(prefix))) {
+    return null;
+  }
 
   const navLinks = [
     { name: 'Home', href: '/' },
     { name: 'Submit Lead', href: '/lead' },
     { name: 'Admin Dashboard', href: '/admin' },
+    { name: 'SaaS Workspace', href: '/dashboard' },
   ];
 
   return (
@@ -46,6 +53,7 @@ export default function Navbar() {
               <Link
                 key={link.name}
                 href={link.href}
+                prefetch={link.href === '/dashboard' ? false : undefined}
                 className={cn(
                   'relative px-5 py-2 rounded-full text-sm font-medium transition-colors duration-200 focus:outline-none',
                   isActive ? 'text-white' : 'text-slate-400 hover:text-slate-200'
@@ -65,7 +73,13 @@ export default function Navbar() {
         </nav>
 
         {/* CTA */}
-        <div className="hidden md:flex items-center gap-4">
+        <div className="hidden md:flex items-center gap-3">
+          <Link
+            href="/login"
+            className="px-4 py-2 rounded-full text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-900 transition-colors"
+          >
+            Sign In
+          </Link>
           <Link
             href="/lead"
             className="relative group px-6 py-2.5 rounded-full overflow-hidden bg-gradient-to-r from-sky-500 to-indigo-500 p-[1px] font-semibold text-sm shadow-lg shadow-sky-500/20 active:scale-95 transition-all duration-200 focus:outline-none"

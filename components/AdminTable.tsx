@@ -27,15 +27,31 @@ export default function AdminTable() {
       } else {
         throw new Error(data.error || 'Failed to fetch leads');
       }
-    } catch (err: any) {
-      error('Sync Error', err.message || 'Unable to load leads from storage.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unable to load leads from storage.';
+      error('Sync Error', msg);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchLeads();
+    let active = true;
+    fetch('/api/leads')
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active) return;
+        if (data.success) {
+          setLeads(data.leads);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const filteredLeads = leads.filter((lead) => {

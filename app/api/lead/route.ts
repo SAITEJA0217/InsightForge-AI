@@ -2,7 +2,10 @@ import { NextResponse } from 'next/server';
 import fs from 'fs/promises';
 import path from 'path';
 import { leadFormSchema } from '@/lib/validations';
-import { saveLead, updateLeadStatus } from '@/lib/storage';
+import { getServerSession } from '@/lib/auth/session';
+import { saveLeadForStore, updateLeadForStore } from '@/lib/db/leads';
+import { getWritableDataDir } from '@/lib/db/paths';
+import { checkRateLimit } from '@/lib/security/rate-limit';
 import { scrapeWebsite } from '@/lib/scraper';
 import { generateAIAnalysis } from '@/lib/gemini';
 import { getPdfHtmlTemplate } from '@/templates/pdfTemplate';
@@ -16,6 +19,16 @@ import { logger } from '@/utils/logger';
 
 export async function POST(request: Request) {
   try {
+    const forwardedFor = request.headers.get('x-forwarded-for') || 'local';
+    const rate = checkRateLimit(`lead:${forwardedFor}`, 15, 60_000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { success: false, error: 'Too many requests. Please try again in a minute.' },
+        { status: 429 }
+      );
+    }
+
+    const session = await getServerSession();
     const body = await request.json();
     logger.info('Received new lead submission:', body);
 
@@ -36,6 +49,7 @@ export async function POST(request: Request) {
     // Initial Lead Object
     const initialLead: Lead = {
       id: leadId,
+      ...(session?.uid ? { userId: session.uid } : {}),
       ...leadData,
       timestamp,
       reportStatus: 'scraping',
@@ -44,18 +58,16 @@ export async function POST(request: Request) {
     };
 
     // Save initial state
-    await saveLead(initialLead);
+    await saveLeadForStore(initialLead);
 
-    // Run the rest of the workflow asynchronously or await it
-    // Awaiting ensures the frontend gets the completed state immediately for the beautiful success animation
     logger.info(`Starting automation workflow for lead ${leadId}...`);
 
-    // STEP 2: Scrape website data
-    await updateLeadStatus(leadId, { reportStatus: 'scraping' });
+    // STEP 2: Scrape website data (SSRF-protected)
+    await updateLeadForStore(leadId, { reportStatus: 'scraping' }, session?.uid);
     const scrapedData = await scrapeWebsite(leadData.websiteUrl, leadData.companyName, leadData.industry);
 
     // STEP 3: Generate AI Analysis
-    await updateLeadStatus(leadId, { reportStatus: 'analyzing', scrapedData });
+    await updateLeadForStore(leadId, { reportStatus: 'analyzing', scrapedData }, session?.uid);
     const aiAnalysis = await generateAIAnalysis(
       leadData.companyName,
       leadData.industry,
@@ -65,17 +77,14 @@ export async function POST(request: Request) {
     );
 
     // STEP 4: Generate Premium PDF
-    await updateLeadStatus(leadId, { reportStatus: 'generating_pdf', aiAnalysis });
+    await updateLeadForStore(leadId, { reportStatus: 'generating_pdf', aiAnalysis }, session?.uid);
     const pdfHtml = getPdfHtmlTemplate(leadData, scrapedData, aiAnalysis);
     const pdfBuffer = await generatePdfBuffer(pdfHtml);
 
-    // Save PDF buffer locally for instant download/preview
-    const pdfDir = path.join(process.cwd(), 'data', 'pdfs');
-    try {
-      await fs.access(pdfDir);
-    } catch {
-      await fs.mkdir(pdfDir, { recursive: true });
-    }
+    // Save PDF buffer in writable data directory
+    const dataDir = await getWritableDataDir();
+    const pdfDir = path.join(dataDir, 'pdfs');
+    await fs.mkdir(pdfDir, { recursive: true });
     const pdfFilePath = path.join(pdfDir, `${leadId}.pdf`);
     await fs.writeFile(pdfFilePath, pdfBuffer);
     const pdfUrl = `/api/pdf/${leadId}`;
@@ -107,15 +116,19 @@ export async function POST(request: Request) {
       pdfUrl,
       driveFileId: driveResult.fileId,
     };
-    await updateLeadStatus(leadId, {
-      reportStatus: 'completed',
-      emailStatus,
-      pdfArchiveStatus,
-      scrapedData,
-      aiAnalysis,
-      pdfUrl,
-      driveFileId: driveResult.fileId,
-    });
+    await updateLeadForStore(
+      leadId,
+      {
+        reportStatus: 'completed',
+        emailStatus,
+        pdfArchiveStatus,
+        scrapedData,
+        aiAnalysis,
+        pdfUrl,
+        driveFileId: driveResult.fileId,
+      },
+      session?.uid
+    );
     await appendLeadToSheet(finalLeadState);
 
     logger.success(`Automation workflow completed successfully for lead ${leadId}.`);
@@ -125,10 +138,11 @@ export async function POST(request: Request) {
       message: 'Workflow completed successfully',
       data: finalLeadState,
     });
-  } catch (error: any) {
-    logger.error(`Unhandled error in lead automation workflow: ${error.message}`);
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : 'Internal server error';
+    logger.error(`Unhandled error in lead automation workflow: ${msg}`);
     return NextResponse.json(
-      { success: false, error: 'Internal server error', message: error.message },
+      { success: false, error: 'Internal server error', message: msg },
       { status: 500 }
     );
   }

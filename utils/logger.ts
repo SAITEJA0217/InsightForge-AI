@@ -5,7 +5,7 @@
 type LogLevel = 'INFO' | 'WARN' | 'ERROR' | 'SUCCESS';
 
 export const logger = {
-  log: (level: LogLevel, message: string, meta?: any) => {
+  log: (level: LogLevel, message: string, meta?: unknown) => {
     const timestamp = new Date().toISOString();
     const prefix = `[${timestamp}] [${level}] [InsightForge API]`;
     
@@ -24,8 +24,8 @@ export const logger = {
         break;
     }
   },
-  info: (message: string, meta?: any) => logger.log('INFO', message, meta),
-  success: (message: string, meta?: any) => logger.log('SUCCESS', message, meta),
-  warn: (message: string, meta?: any) => logger.log('WARN', message, meta),
-  error: (message: string, meta?: any) => logger.log('ERROR', message, meta),
+  info: (message: string, meta?: unknown) => logger.log('INFO', message, meta),
+  success: (message: string, meta?: unknown) => logger.log('SUCCESS', message, meta),
+  warn: (message: string, meta?: unknown) => logger.log('WARN', message, meta),
+  error: (message: string, meta?: unknown) => logger.log('ERROR', message, meta),
 };

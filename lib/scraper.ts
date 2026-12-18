@@ -2,27 +2,41 @@ import axios from 'axios';
 import * as cheerio from 'cheerio';
 import { ScrapedData } from '../types';
 import { logger } from '../utils/logger';
+import { validatePublicHttpUrl } from './security/ssrf';
 
 /**
- * Robust website scraper with retry and intelligent fallback logic
+ * Robust website scraper with SSRF protection, size/timeout limits, retry, and fallback logic
  */
 export async function scrapeWebsite(url: string, companyName: string, industry: string): Promise<ScrapedData> {
   const normalizedUrl = url.startsWith('http') ? url : `https://${url}`;
+
+  let validatedUrl: URL;
+  try {
+    validatedUrl = await validatePublicHttpUrl(normalizedUrl);
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : 'Blocked URL';
+    logger.warn(`SSRF guard blocked scraping for ${normalizedUrl}: ${reason}`);
+    return generateFallbackData(companyName, industry);
+  }
+
   let attempt = 0;
   const maxAttempts = 3;
 
   while (attempt < maxAttempts) {
     try {
       attempt++;
-      logger.info(`Scraping attempt ${attempt} for ${normalizedUrl}`);
-      
-      const response = await axios.get(normalizedUrl, {
+      logger.info(`Scraping attempt ${attempt} for ${validatedUrl.toString()}`);
+
+      const response = await axios.get(validatedUrl.toString(), {
         headers: {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
           'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
           'Accept-Language': 'en-US,en;q=0.5',
         },
-        timeout: 10000, // 10 seconds timeout
+        timeout: 8000,
+        maxRedirects: 0,
+        maxContentLength: 2 * 1024 * 1024,
+        maxBodyLength: 2 * 1024 * 1024,
       });
 
       const $ = cheerio.load(response.data);
@@ -112,8 +126,9 @@ export async function scrapeWebsite(url: string, companyName: string, industry: 
         ctaAnalysis: ctaAnalysis.length > 0 ? ctaAnalysis.slice(0, 5) : ['Request a Demo', 'Contact Sales', 'Learn More'],
         seoObservations: seoObservations.length > 0 ? seoObservations : ['Basic on-page SEO elements are present but lack advanced schema markup', 'Page load speed could be optimized for Core Web Vitals'],
       };
-    } catch (error: any) {
-      logger.warn(`Scraping attempt ${attempt} failed for ${normalizedUrl}: ${error.message}`);
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : 'Unknown error';
+      logger.warn(`Scraping attempt ${attempt} failed for ${normalizedUrl}: ${msg}`);
       if (attempt >= maxAttempts) {
         logger.warn(`Max scraping attempts reached for ${normalizedUrl}. Generating intelligent fallback data.`);
         return generateFallbackData(companyName, industry);

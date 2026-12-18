@@ -13,3 +13,35 @@ export const leadFormSchema = z.object({
 });
 
 export type LeadFormInput = z.infer<typeof leadFormSchema>;
+
+export const loginSchema = z.object({
+  email: z.string().email("Please enter a valid email address"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+});
+
+export const registerSchema = z.object({
+  displayName: z.string().min(2, "Full name must be at least 2 characters").max(80),
+  email: z.string().email("Please enter a valid email address"),
+  password: z.string().min(6, "Password must be at least 6 characters").max(128),
+  companyName: z.string().max(100).optional().default(""),
+});
+
+export const profileUpdateSchema = z.object({
+  displayName: z.string().min(2, "Display name must be at least 2 characters").max(80),
+  companyName: z.string().max(100).optional().default(""),
+  role: z.string().max(60).optional().default("Member"),
+  notificationsEnabled: z.boolean().optional(),
+  weeklyDigestEnabled: z.boolean().optional(),
+});
+
+export const assistantMessageSchema = z.object({
+  message: z.string().min(1, "Message cannot be empty").max(2000, "Message is too long"),
+  includeContext: z.boolean().optional().default(true),
+  stream: z.boolean().optional().default(false),
+});
+
+export const analyticsQuerySchema = z.object({
+  range: z.enum(["7d", "30d", "90d", "12m"]).default("30d"),
+  search: z.string().max(100).optional().default(""),
+  channel: z.string().max(60).optional().default("all"),
+});

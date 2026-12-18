@@ -126,8 +126,9 @@ You must respond strictly with a valid JSON object matching the exact structure 
     const parsed = JSON.parse(cleanedText) as AIAnalysis;
     logger.success(`Successfully generated AI analysis for ${companyName} via Gemini API.`);
     return parsed;
-  } catch (error: any) {
-    logger.error(`Gemini API call failed for ${companyName}: ${error.message}. Falling back to personalized intelligent generator.`);
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : 'Unknown error';
+    logger.error(`Gemini API call failed for ${companyName}: ${msg}. Falling back to personalized intelligent generator.`);
     return generateFallbackAIAnalysis(companyName, industry, businessGoals, painPoints, scrapedData);
   }
 }
@@ -151,9 +152,8 @@ function generateFallbackAIAnalysis(
         title: 'Autonomous Lead Enrichment & Scoring',
         description: `Directly resolves your pain point: "${painPoints}". By deploying an automated scraping and enrichment pipeline, inbound leads are instantly scored and routed without manual intervention.`,
         impact: 'High',
-        opacity: 'Low',
         effort: 'Low'
-      } as any,
+      },
       {
         title: 'Conversational AI Sales Assistant',
         description: `Directly aligns with your goal: "${businessGoals}". An AI agent trained on your technical whitepapers and pricing models can engage prospects 24/7, answering tier-1 questions and booking qualified meetings.`,

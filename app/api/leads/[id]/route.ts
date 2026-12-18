@@ -15,10 +15,11 @@ export async function GET(
       return NextResponse.json({ success: false, error: 'Lead not found' }, { status: 404 });
     }
     return NextResponse.json({ success: true, lead });
-  } catch (error: any) {
-    logger.error(`Error fetching lead ${id}: ${error.message}`);
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : 'Failed to fetch lead details';
+    logger.error(`Error fetching lead ${id}: ${msg}`);
     return NextResponse.json(
-      { success: false, error: 'Failed to fetch lead details', message: error.message },
+      { success: false, error: 'Failed to fetch lead details', message: msg },
       { status: 500 }
     );
   }

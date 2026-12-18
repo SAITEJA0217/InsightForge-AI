@@ -16,7 +16,7 @@ export default async function PreviewPage(
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-6 text-center text-slate-400">
         <AlertTriangle className="w-16 h-16 text-amber-400 mb-4" />
         <h1 className="text-2xl font-bold text-white mb-2">Audit Report Not Found</h1>
-        <p className="text-sm max-w-md mb-8">We couldn't find an AI growth audit report matching the requested ID ({id}).</p>
+        <p className="text-sm max-w-md mb-8">We couldn&apos;t find an AI growth audit report matching the requested ID ({id}).</p>
         <Link href="/admin" className="px-6 py-3 rounded-full bg-slate-900 border border-slate-800 hover:border-slate-700 text-white font-semibold text-sm flex items-center gap-2 transition-all">
           <ArrowLeft className="w-4 h-4" />
           <span>Return to Dashboard</span>

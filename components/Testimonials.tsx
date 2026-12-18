@@ -63,7 +63,7 @@ export default function Testimonials() {
                   ))}
                 </div>
                 <p className="text-slate-300 text-base leading-relaxed mb-8 relative z-10 font-normal">
-                  "{test.quote}"
+                  &ldquo;{test.quote}&rdquo;
                 </p>
               </div>
 

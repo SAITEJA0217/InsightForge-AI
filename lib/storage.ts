@@ -2,25 +2,19 @@ import fs from 'fs/promises';
 import path from 'path';
 import { Lead } from '../types';
 import { logger } from '../utils/logger';
+import { getWritableDataDir } from './db/paths';
 
-const DATA_DIR = path.join(process.cwd(), 'data');
-const LEADS_FILE = path.join(DATA_DIR, 'leads.json');
-
-// Ensure data directory exists
-async function ensureDataDir() {
-  try {
-    await fs.access(DATA_DIR);
-  } catch {
-    await fs.mkdir(DATA_DIR, { recursive: true });
-  }
+async function getLeadsFilePath(): Promise<string> {
+  const dir = await getWritableDataDir();
+  return path.join(dir, 'leads.json');
 }
 
 export async function getLeads(): Promise<Lead[]> {
-  await ensureDataDir();
+  const leadsFile = await getLeadsFilePath();
   try {
-    const data = await fs.readFile(LEADS_FILE, 'utf-8');
+    const data = await fs.readFile(leadsFile, 'utf-8');
     return JSON.parse(data) as Lead[];
-  } catch (error) {
+  } catch {
     // If file doesn't exist, return initial mock leads or empty array
     const mockLeads: Lead[] = [
       {
@@ -59,13 +53,13 @@ export async function getLeads(): Promise<Lead[]> {
         }
       }
     ];
-    await fs.writeFile(LEADS_FILE, JSON.stringify(mockLeads, null, 2), 'utf-8');
+    await fs.writeFile(leadsFile, JSON.stringify(mockLeads, null, 2), 'utf-8');
     return mockLeads;
   }
 }
 
 export async function saveLead(lead: Lead): Promise<void> {
-  await ensureDataDir();
+  const leadsFile = await getLeadsFilePath();
   const leads = await getLeads();
   const index = leads.findIndex((l) => l.id === lead.id);
   if (index >= 0) {
@@ -73,7 +67,7 @@ export async function saveLead(lead: Lead): Promise<void> {
   } else {
     leads.unshift(lead);
   }
-  await fs.writeFile(LEADS_FILE, JSON.stringify(leads, null, 2), 'utf-8');
+  await fs.writeFile(leadsFile, JSON.stringify(leads, null, 2), 'utf-8');
   logger.success(`Lead ${lead.id} saved to local storage.`);
 }
 
@@ -86,11 +80,12 @@ export async function updateLeadStatus(
   id: string,
   updates: Partial<Pick<Lead, 'reportStatus' | 'emailStatus' | 'pdfArchiveStatus' | 'scrapedData' | 'aiAnalysis' | 'pdfUrl' | 'driveFileId' | 'error'>>
 ): Promise<Lead | undefined> {
+  const leadsFile = await getLeadsFilePath();
   const leads = await getLeads();
   const index = leads.findIndex((l) => l.id === id);
   if (index >= 0) {
     leads[index] = { ...leads[index], ...updates };
-    await fs.writeFile(LEADS_FILE, JSON.stringify(leads, null, 2), 'utf-8');
+    await fs.writeFile(leadsFile, JSON.stringify(leads, null, 2), 'utf-8');
     logger.info(`Updated lead ${id} status.`, updates);
     return leads[index];
   }
