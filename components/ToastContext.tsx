@@ -1,7 +1,6 @@
 'use client';
 
 import React, { createContext, useContext, useState, ReactNode, useCallback } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle, XCircle, Info, AlertTriangle, X } from 'lucide-react';
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
@@ -48,15 +47,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={{ toast, success, error, info, warning }}>
       {children}
       <div className="fixed bottom-5 right-5 z-50 flex flex-col gap-3 max-w-md w-full px-4 sm:px-0 pointer-events-none">
-        <AnimatePresence>
           {toasts.map((t) => (
-            <motion.div
+            <div
               key={t.id}
-              layout
-              initial={{ opacity: 0, y: 50, scale: 0.9 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.2 } }}
-              className="pointer-events-auto flex items-start gap-3 p-4 rounded-xl border border-slate-800 bg-slate-950/90 backdrop-blur-xl shadow-2xl shadow-black/50 text-slate-200 relative overflow-hidden group"
+              className="pointer-events-auto flex items-start gap-3 p-4 rounded-xl border border-slate-800 bg-slate-950/95 shadow-2xl shadow-black/50 text-slate-200 relative overflow-hidden group transition-all duration-200"
             >
               {/* Type Accent Bar */}
               <div
@@ -94,9 +88,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               >
                 <X className="w-4 h-4" />
               </button>
-            </motion.div>
+            </div>
           ))}
-        </AnimatePresence>
       </div>
     </ToastContext.Provider>
   );

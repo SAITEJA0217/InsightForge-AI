@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Menu, X, ArrowRight, ShieldCheck, LogOut, User } from 'lucide-react';
 import { useAuth } from './auth/AuthContext';
 import { cn } from '../utils/cn';
@@ -72,11 +71,7 @@ export default function Navbar() {
                 )}
               >
                 {isActive && (
-                  <motion.div
-                    layoutId="navbar-indicator"
-                    className="absolute inset-0 bg-gradient-to-r from-sky-500/20 to-indigo-500/20 border border-sky-500/30 rounded-full shadow-sm"
-                    transition={{ type: 'spring', bounce: 0.2, duration: 0.6 }}
-                  />
+                  <div className="absolute inset-0 bg-gradient-to-r from-sky-500/20 to-indigo-500/20 border border-sky-500/30 rounded-full shadow-sm" />
                 )}
                 <span className="relative z-10">{link.name}</span>
               </Link>
@@ -137,14 +132,8 @@ export default function Navbar() {
       </div>
 
       {/* Mobile Menu */}
-      <AnimatePresence>
-        {mobileMenuOpen && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="lg:hidden border-t border-slate-800 bg-slate-950/95 backdrop-blur-2xl overflow-hidden"
-          >
+      {mobileMenuOpen && (
+        <div className="lg:hidden border-t border-slate-800 bg-slate-950/95 overflow-hidden">
             <div className="px-4 pt-4 pb-6 flex flex-col gap-3">
               {navLinks.map((link) => {
                 const isActive = pathname === link.href;
@@ -191,9 +180,8 @@ export default function Navbar() {
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+        </div>
+      )}
     </header>
   );
 }

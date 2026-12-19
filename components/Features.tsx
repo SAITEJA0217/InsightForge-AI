@@ -1,7 +1,4 @@
-'use client';
-
 import React from 'react';
-import { motion } from 'framer-motion';
 import { CheckCircle2, Globe, Cpu, FileText, Mail, Database, HardDrive, ShieldAlert } from 'lucide-react';
 
 export default function Features() {
@@ -67,7 +64,7 @@ export default function Features() {
   return (
     <section className="py-32 bg-slate-950 border-t border-slate-800/60 relative overflow-hidden">
       
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3/4 h-96 bg-gradient-to-r from-sky-500/10 via-indigo-500/10 to-purple-500/10 blur-[150px] pointer-events-none" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(56,189,248,0.08),transparent_65%)] pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
@@ -83,23 +80,19 @@ export default function Features() {
 
         {/* Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-          {features.map((feat, idx) => {
+          {features.map((feat) => {
             const Icon = feat.icon;
             return (
-              <motion.div
+              <div
                 key={feat.title}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: idx * 0.1 }}
-                className="flex flex-col p-8 rounded-3xl bg-slate-900/50 border border-slate-800/80 backdrop-blur-xl hover:border-slate-700 transition-all duration-300 group"
+                className="flex flex-col p-8 rounded-3xl bg-slate-900/70 border border-slate-800/80 hover:border-slate-700 transition-all duration-300 group"
               >
                 <div className={`w-14 h-14 rounded-2xl flex items-center justify-center border mb-6 ${feat.bg} group-hover:scale-110 transition-transform duration-300`}>
                   <Icon className={`w-7 h-7 ${feat.color}`} />
                 </div>
                 <h3 className="text-xl font-bold text-white mb-3 group-hover:text-sky-400 transition-colors">{feat.title}</h3>
                 <p className="text-slate-400 text-sm leading-relaxed flex-1">{feat.description}</p>
-              </motion.div>
+              </div>
             );
           })}
         </div>

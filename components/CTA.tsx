@@ -1,8 +1,5 @@
-'use client';
-
 import React from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
 import { ArrowRight, Zap, ShieldCheck } from 'lucide-react';
 
 export default function CTA() {
@@ -14,13 +11,7 @@ export default function CTA() {
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
         
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
-          className="p-12 sm:p-16 rounded-3xl bg-gradient-to-b from-slate-900/90 to-slate-950/90 border border-slate-800 shadow-2xl relative overflow-hidden backdrop-blur-xl"
-        >
+        <div className="p-12 sm:p-16 rounded-3xl bg-gradient-to-b from-slate-900/95 to-slate-950/95 border border-slate-800 shadow-2xl relative overflow-hidden">
           {/* Accent Line */}
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-500 via-indigo-500 to-purple-500" />
 
@@ -49,7 +40,7 @@ export default function CTA() {
             </Link>
           </div>
 
-          <div className="mt-8 flex items-center justify-center gap-6 text-xs text-slate-500">
+          <div className="mt-8 flex items-center justify-center gap-6 text-xs text-slate-400">
             <div className="flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
               <span>No Credit Card Required</span>
@@ -60,7 +51,7 @@ export default function CTA() {
             </div>
           </div>
 
-        </motion.div>
+        </div>
 
       </div>
     </section>

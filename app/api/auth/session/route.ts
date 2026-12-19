@@ -13,7 +13,7 @@ import { loginSchema } from '@/lib/validations';
 export async function GET() {
   const session = await getServerSession();
   if (!session) {
-    return NextResponse.json({ authenticated: false, user: null }, { status: 401 });
+    return NextResponse.json({ authenticated: false, user: null, profile: null }, { status: 200 });
   }
 
   const profile = await getUserProfile(session.uid);

@@ -1,7 +1,4 @@
-'use client';
-
 import React from 'react';
-import { motion } from 'framer-motion';
 import { Quote, Star } from 'lucide-react';
 
 export default function Testimonials() {
@@ -29,7 +26,7 @@ export default function Testimonials() {
   return (
     <section className="py-32 bg-slate-950 border-t border-slate-800/60 relative overflow-hidden">
       
-      <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-bl from-sky-500/10 via-indigo-500/10 to-transparent blur-[150px] pointer-events-none" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(56,189,248,0.08),transparent_55%)] pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
@@ -45,14 +42,10 @@ export default function Testimonials() {
 
         {/* Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {testimonials.map((test, idx) => (
-            <motion.div
+          {testimonials.map((test) => (
+            <div
               key={test.author}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, delay: idx * 0.1 }}
-              className="flex flex-col justify-between p-8 rounded-3xl bg-slate-900/40 border border-slate-800/80 backdrop-blur-xl hover:border-slate-700 transition-all duration-300 relative group"
+              className="flex flex-col justify-between p-8 rounded-3xl bg-slate-900/70 border border-slate-800/80 hover:border-slate-700 transition-all duration-300 relative group"
             >
               <Quote className="absolute top-6 right-6 w-12 h-12 text-slate-800/40 group-hover:text-sky-500/10 transition-colors pointer-events-none" />
               
@@ -79,7 +72,7 @@ export default function Testimonials() {
                 </div>
               </div>
 
-            </motion.div>
+            </div>
           ))}
         </div>
 

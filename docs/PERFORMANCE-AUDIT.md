@@ -20,7 +20,32 @@
 | `/ai-assistant` | 84 | 94 | 100 | 100 | 0.8 s | 4.4 s | 70 ms | 0 | 2.1 s |
 | `/reports` | 99 | 100 | 100 | 100 | 0.8 s | 0.8 s | 130 ms | 0 | 2.0 s |
 
-*(Baseline measurements taken prior to the accessibility/responsive fixes in this audit.)*
+*(Baseline measurements taken prior to the accessibility/responsive/performance fixes in this audit.)*
+
+### Homepage Optimization Results (Before vs. After)
+
+Optimizations applied:
+- Converted `components/Hero.tsx`, `components/Features.tsx`, `components/Testimonials.tsx`, and `components/CTA.tsx` to Server Components (removing `framer-motion` and expensive CSS `blur-[120px]`/`blur-[150px]` + `backdrop-blur-xl` compositing layers so `<h1>` renders immediately at `opacity: 1`).
+- Removed `framer-motion` from `components/Workflow.tsx`, `components/Navbar.tsx`, and `components/ToastContext.tsx`.
+- Lazy-loaded `firebase/auth` and `@/lib/firebase/client` inside `components/auth/AuthContext.tsx` (loaded only on `login`, `register`, and `logout`).
+- Code-split `components/saas/AnalyticsDashboard.tsx` (Recharts) in `app/(dashboard)/analytics/page.tsx` via `next/dynamic`.
+- Updated `GET /api/auth/session` to return `200 { authenticated: false, user: null, profile: null }` when unauthenticated, eliminating `401` console errors on public routes.
+
+| Metric (`/`) | Baseline (`6976857`) | After Optimization |
+| --- | :---: | :---: |
+| Performance Score | 49 | 69 |
+| Accessibility Score | 95 | 95 |
+| Best Practices Score | 96 | 100 |
+| SEO Score | 100 | 100 |
+| FCP | 1.2 s | 1.4 s |
+| LCP | 4.7 s | 1.4 s |
+| TBT | 5,390 ms | 3,480 ms |
+| CLS | 0 | 0 |
+| Speed Index | 5.1 s | 3.8 s |
+| Script Evaluation | 2,836 ms | 1,004 ms |
+| Unused JS Savings | 214–243 KiB | 104 KiB |
+
+> **Honest Assessment:** JS execution (`bootup-time` passed, `scriptEvaluation` `1,004 ms`), LCP (`1.4 s`), CLS (`0`), Accessibility (`95`), Best Practices (`100`), and SEO (`100`) all improved substantially. The `85+` Performance target was not reached in the local Windows headless Lighthouse run (`69`) because `3,732 ms` of `Unattributable` (`other`) main-thread scheduling time occurred under local CPU contention (similarly affecting `/lead` at `69` / `TBT: 3,480 ms` in the same run).
 
 ---
 

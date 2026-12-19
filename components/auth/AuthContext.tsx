@@ -1,12 +1,6 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
-import {
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  signOut as firebaseSignOut,
-} from 'firebase/auth';
-import { getFirebaseAuth, isFirebaseClientConfigured } from '@/lib/firebase/client';
 import { UserProfile } from '@/types';
 
 export interface ClientSessionUser {
@@ -48,7 +42,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<ClientSessionUser | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
-  const firebaseEnabled = isFirebaseClientConfigured();
+  const firebaseEnabled = Boolean(
+    process.env.NEXT_PUBLIC_FIREBASE_API_KEY &&
+      process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN &&
+      process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID
+  );
 
   const refreshSession = useCallback(async () => {
     try {
@@ -109,9 +107,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string) => {
-      const auth = getFirebaseAuth();
-      if (firebaseEnabled && auth) {
-        const credential = await signInWithEmailAndPassword(auth, email, password);
+      if (firebaseEnabled) {
+        const [{ signInWithEmailAndPassword }, { getFirebaseAuth }] = await Promise.all([
+          import('firebase/auth'),
+          import('@/lib/firebase/client'),
+        ]);
+        const auth = getFirebaseAuth();
+        if (auth) {
+          const credential = await signInWithEmailAndPassword(auth, email, password);
         const idToken = await credential.user.getIdToken();
         const res = await fetch('/api/auth/session', {
           method: 'POST',
@@ -130,6 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(data.user);
         setProfile(data.profile);
         return;
+        }
       }
 
       const res = await fetch('/api/auth/session', {
@@ -159,9 +163,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       password: string;
       companyName?: string;
     }) => {
-      const auth = getFirebaseAuth();
-      if (firebaseEnabled && auth) {
-        const credential = await createUserWithEmailAndPassword(auth, params.email, params.password);
+      if (firebaseEnabled) {
+        const [{ createUserWithEmailAndPassword }, { getFirebaseAuth }] = await Promise.all([
+          import('firebase/auth'),
+          import('@/lib/firebase/client'),
+        ]);
+        const auth = getFirebaseAuth();
+        if (auth) {
+          const credential = await createUserWithEmailAndPassword(auth, params.email, params.password);
         const idToken = await credential.user.getIdToken();
         const res = await fetch('/api/auth/register', {
           method: 'POST',
@@ -184,6 +193,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(data.user);
         setProfile(data.profile);
         return;
+        }
       }
 
       const res = await fetch('/api/auth/register', {
@@ -226,10 +236,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
-    const auth = getFirebaseAuth();
-    if (firebaseEnabled && auth) {
+    if (firebaseEnabled) {
       try {
-        await firebaseSignOut(auth);
+        const [{ signOut: firebaseSignOut }, { getFirebaseAuth }] = await Promise.all([
+          import('firebase/auth'),
+          import('@/lib/firebase/client'),
+        ]);
+        const auth = getFirebaseAuth();
+        if (auth) {
+          await firebaseSignOut(auth);
+        }
       } catch {
         // Ignore client sign-out error and clear server cookie
       }

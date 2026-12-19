@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import { motion } from 'framer-motion';
 import { CheckCircle2, ArrowRight, ShieldCheck, Globe, Cpu, FileText, Mail, Database, HardDrive } from 'lucide-react';
 import { cn } from '../utils/cn';
 
@@ -119,15 +118,12 @@ export default function Workflow() {
 
           {/* Step Detail Display Card */}
           <div className="lg:col-span-7">
-            <motion.div
+            <div
               key={activeStep}
-              initial={{ opacity: 0, x: 20, scale: 0.98 }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              transition={{ duration: 0.4 }}
-              className="p-8 sm:p-12 rounded-3xl bg-slate-900/90 border border-slate-800 shadow-2xl relative overflow-hidden backdrop-blur-xl"
+              className="p-8 sm:p-12 rounded-3xl bg-slate-900/90 border border-slate-800 shadow-2xl relative overflow-hidden transition-opacity duration-200"
             >
               {/* Background Accent */}
-              <div className="absolute top-0 right-0 w-72 h-72 bg-gradient-to-bl from-sky-500/10 via-indigo-500/10 to-transparent rounded-full blur-3xl pointer-events-none" />
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(56,189,248,0.08),transparent_55%)] pointer-events-none" />
 
               <div className="relative z-10 flex flex-col h-full min-h-[360px] justify-between">
                 <div>
@@ -168,7 +164,7 @@ export default function Workflow() {
                 </div>
 
               </div>
-            </motion.div>
+            </div>
           </div>
 
         </div>
