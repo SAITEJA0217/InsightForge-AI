@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { getServerSession } from '@/lib/auth/session';
 import { getLeadsForUser } from '@/lib/db/leads';
 import { getUserProfile } from '@/lib/db/users';
-import { BarChart3, Bot, FileText, PlusCircle, ArrowRight, CheckCircle2, Sparkles } from 'lucide-react';
+import { BarChart3, Bot, FileText, PlusCircle, ArrowRight, CheckCircle2, Sparkles, AlertTriangle } from 'lucide-react';
 
 export const metadata = {
   title: 'Dashboard | InsightForge AI',
@@ -13,9 +13,24 @@ export const metadata = {
 export default async function DashboardPage() {
   const session = await getServerSession();
   const isDemo = session?.authMode === 'demo';
-  const [leads, profile] = session
-    ? await Promise.all([getLeadsForUser(session.uid, isDemo), getUserProfile(session.uid)])
-    : [[], null];
+  let leads: Awaited<ReturnType<typeof getLeadsForUser>> = [];
+  let profile: Awaited<ReturnType<typeof getUserProfile>> = null;
+  let loadError = '';
+
+  if (session) {
+    try {
+      [leads, profile] = await Promise.all([
+        getLeadsForUser(session.uid, isDemo),
+        getUserProfile(session.uid),
+      ]);
+    } catch (err) {
+      loadError =
+        err instanceof Error
+          ? err.message
+          : 'Unable to load workspace data from Firestore.';
+    }
+  }
+
   const displayName = profile?.displayName || session?.displayName || 'Workspace User';
 
   const completedReports = leads.filter((l) => l.reportStatus === 'completed').length;
@@ -49,6 +64,16 @@ export default async function DashboardPage() {
           <span>Run New Lead Audit</span>
         </Link>
       </div>
+
+      {loadError && (
+        <div
+          role="alert"
+          className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-sm text-rose-200 flex items-center gap-3"
+        >
+          <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0" />
+          <span>Workspace data could not be loaded: {loadError}</span>
+        </div>
+      )}
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">

@@ -161,3 +161,113 @@ describe('Firebase Admin CJS/ESM & Auth Route Regression', () => {
     expect(typeof fbAdminAuth.getAuth).toBe('function');
   });
 });
+
+describe('Assistant API Auth, Rate Limiting & Missing Credentials', () => {
+  it('returns 401 when unauthenticated on GET and POST /api/assistant', async () => {
+    const { GET: getAssistant, POST: postAssistant } = await import('@/app/api/assistant/route');
+    const getRes = await getAssistant();
+    expect(getRes.status).toBe(401);
+
+    const postRes = await postAssistant(
+      new Request('http://localhost/api/assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: 'Hello' }),
+      })
+    );
+    expect(postRes.status).toBe(401);
+  });
+
+  it('returns 429 with Retry-After and X-RateLimit-* headers when rate limited', async () => {
+    vi.resetModules();
+    const resetAt = Date.now() + 30_000;
+    vi.doMock('@/lib/auth/session', () => ({
+      getServerSession: async () => ({
+        uid: 'user-rate-limit',
+        email: 'rl@example.com',
+        displayName: 'RL User',
+        authMode: 'demo',
+        exp: Math.floor(Date.now() / 1000) + 300,
+      }),
+    }));
+    vi.doMock('@/lib/security/rate-limit', () => ({
+      checkDistributedRateLimit: async () => ({
+        allowed: false,
+        remaining: 0,
+        resetAt,
+        backend: 'upstash',
+      }),
+    }));
+
+    const { POST: postAssistant } = await import('@/app/api/assistant/route');
+    const res = await postAssistant(
+      new Request('http://localhost/api/assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: 'Summarize revenue' }),
+      })
+    );
+
+    expect(res.status).toBe(429);
+    expect(res.headers.get('X-RateLimit-Limit')).toBe('30');
+    expect(res.headers.get('X-RateLimit-Remaining')).toBe('0');
+    expect(res.headers.get('X-RateLimit-Reset')).toBeTruthy();
+    expect(Number(res.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1);
+
+    vi.doUnmock('@/lib/auth/session');
+    vi.doUnmock('@/lib/security/rate-limit');
+    vi.resetModules();
+  });
+
+  it('returns fallback source when GEMINI_API_KEY is missing', async () => {
+    vi.resetModules();
+    const prevKey = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+
+    vi.doMock('@/lib/auth/session', () => ({
+      getServerSession: async () => ({
+        uid: 'user-fallback-test',
+        email: 'fb@example.com',
+        displayName: 'FB User',
+        authMode: 'demo',
+        exp: Math.floor(Date.now() / 1000) + 300,
+      }),
+    }));
+    vi.doMock('@/lib/security/rate-limit', () => ({
+      checkDistributedRateLimit: async () => ({
+        allowed: true,
+        remaining: 29,
+        resetAt: Date.now() + 60_000,
+        backend: 'memory',
+      }),
+    }));
+    vi.doMock('@/lib/db/leads', () => ({
+      getLeadsForUser: async () => [],
+    }));
+    vi.doMock('@/lib/db/chats', () => ({
+      getChatHistory: async () => [],
+      appendChatMessages: async (_uid: string, msgs: unknown[]) => msgs,
+    }));
+
+    const { POST: postAssistant } = await import('@/app/api/assistant/route');
+    const res = await postAssistant(
+      new Request('http://localhost/api/assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: 'Summarize pipeline', stream: false }),
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(body.reply?.source).toBe('fallback');
+
+    if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+    vi.doUnmock('@/lib/auth/session');
+    vi.doUnmock('@/lib/security/rate-limit');
+    vi.doUnmock('@/lib/db/leads');
+    vi.doUnmock('@/lib/db/chats');
+    vi.resetModules();
+  });
+});

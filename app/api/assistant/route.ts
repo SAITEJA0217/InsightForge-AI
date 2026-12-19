@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server';
+
+export const runtime = 'nodejs';
 import { getServerSession } from '@/lib/auth/session';
 import { getLeadsForUser } from '@/lib/db/leads';
 import { appendChatMessages, clearChatHistory, getChatHistory } from '@/lib/db/chats';
 import { buildAnalyticsSnapshot } from '@/lib/analytics/data';
 import { generateAssistantResponse } from '@/lib/gemini-assistant';
+import { checkDistributedRateLimit } from '@/lib/security/rate-limit';
 import { assistantMessageSchema } from '@/lib/validations';
 import { ChatMessage } from '@/types';
 
@@ -21,6 +24,26 @@ export async function POST(request: Request) {
   const session = await getServerSession();
   if (!session) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const rate = await checkDistributedRateLimit(`assistant:${session.uid}`, 30, 60_000);
+  const rateHeaders = {
+    'X-RateLimit-Limit': '30',
+    'X-RateLimit-Remaining': String(rate.remaining),
+    'X-RateLimit-Reset': String(Math.ceil(rate.resetAt / 1000)),
+  };
+  if (!rate.allowed) {
+    const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
+    return NextResponse.json(
+      { success: false, error: 'Too many assistant requests. Please try again shortly.' },
+      {
+        status: 429,
+        headers: {
+          ...rateHeaders,
+          'Retry-After': String(retryAfter),
+        },
+      }
+    );
   }
 
   try {

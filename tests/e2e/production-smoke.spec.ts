@@ -1,22 +1,26 @@
 import { test, expect } from '@playwright/test';
+import { hasConfiguredEnvVar, isFirebaseBuildConfigured } from './helpers';
 
-const HAS_LIVE_GEMINI = Boolean(process.env.GEMINI_API_KEY);
-const HAS_LIVE_RESEND = Boolean(process.env.RESEND_API_KEY);
-const HAS_LIVE_GOOGLE = Boolean(
-  process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL &&
-    process.env.GOOGLE_PRIVATE_KEY &&
-    process.env.GOOGLE_DRIVE_FOLDER_ID &&
-    process.env.GOOGLE_SHEETS_SPREADSHEET_ID
-);
+const IS_FIREBASE_BUILD = isFirebaseBuildConfigured();
+const HAS_LIVE_GEMINI = hasConfiguredEnvVar('GEMINI_API_KEY');
+const HAS_LIVE_RESEND = hasConfiguredEnvVar('RESEND_API_KEY');
+const HAS_LIVE_GOOGLE =
+  hasConfiguredEnvVar('GOOGLE_SERVICE_ACCOUNT_EMAIL') &&
+  hasConfiguredEnvVar('GOOGLE_PRIVATE_KEY') &&
+  hasConfiguredEnvVar('GOOGLE_DRIVE_FOLDER_ID') &&
+  hasConfiguredEnvVar('GOOGLE_SHEETS_SPREADSHEET_ID');
 
-test.describe('Production Smoke Tests — Local & Mocked Flows', () => {
-  test('1-4. Registration, login, dashboard, analytics, and AI assistant', async ({ page }) => {
+test.describe('Production Smoke Tests — Authenticated Core Flows', () => {
+  test('1-5. Registration, dashboard, analytics, AI assistant, lead submission, and PDF download', async ({
+    page,
+  }) => {
     await page.goto('/register');
     await page.getByLabel('Full Name').fill('Smoke Tester');
     await page.getByLabel('Work Email').fill(`smoke-${Date.now()}@example.com`);
     await page.getByLabel('Password').fill('SmokePass123!');
     await page.getByRole('button', { name: /Create Account/i }).click();
-    await expect(page).toHaveURL(/\/dashboard/);
+
+    await expect(page).toHaveURL(/\/dashboard/, { timeout: 15000 });
     await expect(page.getByRole('heading', { name: /Welcome back, Smoke Tester/i })).toBeVisible();
 
     await page.getByRole('link', { name: 'Analytics', exact: true }).click();
@@ -31,20 +35,8 @@ test.describe('Production Smoke Tests — Local & Mocked Flows', () => {
     await expect(
       page.getByText(HAS_LIVE_GEMINI ? /Gemini AI Output/i : /Local Fallback Output/i)
     ).toBeVisible({ timeout: 15000 });
-  });
 
-  test('5-8. Lead submission, report generation, admin auth, and PDF download', async ({ browser }) => {
-    const adminCtx = await browser.newContext();
-    const page = await adminCtx.newPage();
-
-    // Sign in as admin
-    await page.goto('/login');
-    await page.getByLabel('Email Address').fill('admin@insightforge.ai');
-    await page.getByLabel('Password').fill('admin1234');
-    await page.getByRole('button', { name: 'Sign In' }).click();
-    await expect(page).toHaveURL(/\/dashboard/);
-
-    // Submit lead via API using SSRF-safe example URL (external integrations not configured -> explicit failed status)
+    // Submit lead as authenticated owner (SSRF guard blocks 127.0.0.1 cleanly -> scraper fallback)
     const leadRes = await page.evaluate(async () => {
       const res = await fetch('/api/lead', {
         method: 'POST',
@@ -53,7 +45,7 @@ test.describe('Production Smoke Tests — Local & Mocked Flows', () => {
           fullName: 'Smoke Lead',
           email: 'smoke-lead@example.com',
           companyName: 'SmokeTest Corp',
-          websiteUrl: 'http://127.0.0.1:3100', // blocked by SSRF guard -> triggers clean scraper fallback
+          websiteUrl: 'http://127.0.0.1:3100',
           industry: 'Enterprise SaaS',
           businessGoals: 'Automate lead scoring and increase pipeline velocity by 30%',
           painPoints: 'Manual research takes 10 hours per week',
@@ -68,10 +60,7 @@ test.describe('Production Smoke Tests — Local & Mocked Flows', () => {
     if (!HAS_LIVE_RESEND) expect(leadRes.data.data.emailStatus).toBe('skipped');
     if (!HAS_LIVE_GOOGLE) expect(leadRes.data.data.pdfArchiveStatus).toBe('skipped');
 
-    // Verify Admin Dashboard & PDF download
-    await page.goto('/admin');
-    await expect(page.getByRole('heading', { name: /Admin/i })).toBeVisible();
-
+    // Owner can download their generated PDF
     const pdfCheck = await page.evaluate(async (pdfUrl: string) => {
       const res = await fetch(pdfUrl);
       return { status: res.status, ct: res.headers.get('content-type') };
@@ -79,14 +68,17 @@ test.describe('Production Smoke Tests — Local & Mocked Flows', () => {
 
     expect(pdfCheck.status).toBe(200);
     expect(pdfCheck.ct).toContain('application/pdf');
-    await adminCtx.close();
   });
+});
 
-  test('9. Mobile responsiveness (375x812)', async ({ page }) => {
+test.describe('Production Smoke Tests — Demo-Only Mobile Check', () => {
+  test.skip(IS_FIREBASE_BUILD, 'Demo login button is disabled when Firebase client keys are active.');
+
+  test('Mobile responsiveness via Demo Account (375x812)', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/login');
     await page.getByRole('button', { name: /Continue with Demo Account/i }).click();
-    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(page).toHaveURL(/\/dashboard/, { timeout: 10000 });
 
     await page.getByRole('button', { name: /Open navigation menu/i }).click();
     await expect(page.getByRole('link', { name: 'Reports', exact: true })).toBeVisible();

@@ -120,12 +120,12 @@ Respond strictly with a valid JSON object matching the exact structure below (no
     "messaging": 0
   },
   "scoreExplanations": {
-    "criteria": "Scores are derived from scraped on-page metadata, heading hierarchy, CTA presence, and submitted workflow context.",
-    "overall": "Weighted summary of assessed dimensions.",
-    "seo": "Explanation citing metaTitle, metaDescription, H1 count, and alt attributes.",
-    "ux": "Explanation citing detected CTAs and navigation clarity.",
-    "aiReadiness": "Explanation citing automation readiness and submitted goals/pain points.",
-    "messaging": "Explanation citing H1/meta value proposition clarity."
+    "criteria": "Scores reflect scraped on-page metadata, heading hierarchy, CTA presence, and submitted workflow context.",
+    "overall": "Natural 1-2 sentence synthesis of the assessed dimensions and overall score.",
+    "seo": "Natural 1-2 sentence rationale referencing observed metaTitle, metaDescription, H1 count, and alt text checks.",
+    "ux": "Natural 1-2 sentence rationale referencing detected CTAs and navigation clarity.",
+    "aiReadiness": "Natural 1-2 sentence rationale referencing automation opportunities and submitted goals/pain points.",
+    "messaging": "Natural 1-2 sentence rationale referencing H1 and meta description clarity."
   }
 }
 `;

@@ -30,7 +30,7 @@ export default function AIAssistantClient() {
         const res = await fetch('/api/assistant', { cache: 'no-store' });
         const data = await res.json();
         if (res.ok && data.success) {
-          setMessages(data.messages || []);
+          setMessages((prev) => (prev.length === 0 ? data.messages || [] : prev));
         }
       } catch {
         setChatError('Unable to load conversation history.');
