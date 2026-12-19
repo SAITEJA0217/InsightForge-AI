@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Inter, Outfit } from "next/font/google";
 import "./globals.css";
 import Navbar from "../components/Navbar";
-import Footer from "../components/Footer";
 import { ToastProvider } from "../components/ToastContext";
 import { AuthProvider } from "../components/auth/AuthContext";
 
@@ -40,7 +39,6 @@ export default function RootLayout({
             <div className="flex-1 flex flex-col">
               {children}
             </div>
-            <Footer />
           </AuthProvider>
         </ToastProvider>
       </body>

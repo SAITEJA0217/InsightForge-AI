@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
 import { User, Mail, Building2, Globe, Briefcase, Target, AlertCircle, ArrowRight, CheckCircle2, Sparkles, Loader2, FileText, Bot, ExternalLink, Download } from 'lucide-react';
 import { leadFormSchema, LeadFormInput } from '../lib/validations';
 import { Lead } from '../types';
@@ -134,14 +133,10 @@ export default function LeadForm() {
       
       {/* Header */}
       <div className="text-center mb-12">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900/80 border border-slate-800 mb-6 shadow-xl"
-        >
+        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900/90 border border-slate-800 mb-6 shadow-xl">
           <Sparkles className="w-4 h-4 text-sky-400" />
           <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">Autonomous Intake Engine</span>
-        </motion.div>
+        </div>
         <h1 className="text-4xl sm:text-5xl font-extrabold text-white tracking-tight mb-4">
           Request Your <span className="bg-gradient-to-r from-sky-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent">AI Growth Audit</span>
         </h1>
@@ -166,21 +161,14 @@ export default function LeadForm() {
       <div className="relative">
         
         {/* Background Accent Glow */}
-        <div className="absolute inset-0 bg-gradient-to-r from-sky-500/10 via-indigo-500/10 to-purple-500/10 rounded-3xl blur-3xl pointer-events-none" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(56,189,248,0.08),transparent_70%)] rounded-3xl pointer-events-none" />
 
-        <div className="relative p-6 sm:p-12 rounded-3xl bg-slate-900/80 border border-slate-800/80 shadow-2xl backdrop-blur-xl">
-          
-          <AnimatePresence mode="wait">
-            
+        <div className="relative p-6 sm:p-12 rounded-3xl bg-slate-900/90 border border-slate-800/80 shadow-2xl">
             {/* STATE 1: FORM INPUT */}
             {!loading && !completedLead && (
-              <motion.form
-                key="form"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
+              <form
                 onSubmit={handleSubmit}
-                className="space-y-8"
+                className="space-y-8 transition-opacity duration-200"
               >
                 
                 {/* Section 1: Contact */}
@@ -432,18 +420,12 @@ export default function LeadForm() {
                   </button>
                 </div>
 
-              </motion.form>
+              </form>
             )}
 
             {/* STATE 2: AI PROCESSING ANIMATION & PROGRESS TRACKER */}
             {loading && (
-              <motion.div
-                key="loading"
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                className="py-16 px-4 flex flex-col items-center justify-center text-center"
-              >
+              <div className="py-16 px-4 flex flex-col items-center justify-center text-center transition-all duration-200">
                 {/* Glowing Spinner */}
                 <div className="relative w-28 h-28 mb-8 flex items-center justify-center">
                   <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-sky-500 via-indigo-500 to-purple-500 animate-spin blur-lg opacity-40" />
@@ -491,18 +473,12 @@ export default function LeadForm() {
                   })}
                 </div>
 
-              </motion.div>
+              </div>
             )}
 
             {/* STATE 3: SUCCESS ANIMATION & ACTIONS */}
             {completedLead && (
-              <motion.div
-                key="success"
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                className="py-12 px-4 flex flex-col items-center text-center"
-              >
+              <div className="py-12 px-4 flex flex-col items-center text-center transition-all duration-200">
                 {/* Success Icon */}
                 <div className="w-24 h-24 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center mb-8 text-emerald-400 shadow-2xl shadow-emerald-500/20 animate-bounce" style={{ animationDuration: '2s' }}>
                   <CheckCircle2 className="w-12 h-12" />
@@ -571,10 +547,8 @@ export default function LeadForm() {
                   Submit another lead
                 </button>
 
-              </motion.div>
+              </div>
             )}
-
-          </AnimatePresence>
 
         </div>
 

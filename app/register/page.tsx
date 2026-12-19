@@ -6,6 +6,7 @@ import { Sparkles, User, Mail, Lock, Building2, ArrowRight, Loader2 } from 'luci
 import { useAuth } from '@/components/auth/AuthContext';
 import { useToast } from '@/hooks/useToast';
 import { registerSchema } from '@/lib/validations';
+import Footer from '@/components/Footer';
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -43,7 +44,8 @@ export default function RegisterPage() {
   };
 
   return (
-    <main className="min-h-[calc(100vh-5rem)] bg-slate-950 flex items-center justify-center px-4 py-16">
+    <>
+      <main className="min-h-[calc(100vh-5rem)] bg-slate-950 flex items-center justify-center px-4 py-16">
       <div className="w-full max-w-md p-8 rounded-3xl bg-slate-900/60 border border-slate-800/80 backdrop-blur-xl shadow-2xl space-y-6">
         <div className="text-center space-y-2">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-sky-500 to-indigo-500 p-[1.5px] mx-auto shadow-lg shadow-sky-500/20">
@@ -155,6 +157,8 @@ export default function RegisterPage() {
           </Link>
         </p>
       </div>
-    </main>
+      </main>
+      <Footer />
+    </>
   );
 }

@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Filter, RefreshCw, CheckCircle2, XCircle, Clock, ExternalLink, Download, Eye, Bot, Building2, Mail, AlertTriangle, FileText } from 'lucide-react';
+import { Search, Filter, RefreshCw, CheckCircle2, XCircle, Clock, ExternalLink, Download, Eye, Mail, AlertTriangle, FileText } from 'lucide-react';
 import { Lead } from '../types';
 import ReportPreview from './ReportPreview';
 import { useToast } from '../hooks/useToast';
@@ -294,16 +293,14 @@ export default function AdminTable() {
       </div>
 
       {/* Modal / Popup for Report Preview */}
-      <AnimatePresence>
-        {selectedLead && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-xl overflow-y-auto custom-scrollbar">
-            <div className="absolute inset-0" onClick={() => setSelectedLead(null)} />
-            <div className="relative z-10 w-full max-w-5xl my-8">
-              <ReportPreview lead={selectedLead} onClose={() => setSelectedLead(null)} />
-            </div>
+      {selectedLead && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-xl overflow-y-auto custom-scrollbar">
+          <div className="absolute inset-0" onClick={() => setSelectedLead(null)} />
+          <div className="relative z-10 w-full max-w-5xl my-8">
+            <ReportPreview lead={selectedLead} onClose={() => setSelectedLead(null)} />
           </div>
-        )}
-      </AnimatePresence>
+        </div>
+      )}
 
     </div>
   );

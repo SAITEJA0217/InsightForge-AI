@@ -1,24 +1,13 @@
-'use client';
-
 import React from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { Sparkles, Globe, Share2, MessageSquare, ArrowUpRight } from 'lucide-react';
 
-const WORKSPACE_PREFIXES = ['/dashboard', '/analytics', '/ai-assistant', '/reports', '/settings', '/profile'];
-
 export default function Footer() {
-  const pathname = usePathname();
-
-  if (WORKSPACE_PREFIXES.some((prefix) => pathname?.startsWith(prefix))) {
-    return null;
-  }
-
   return (
     <footer className="w-full border-t border-slate-800/80 bg-slate-950 text-slate-400 py-16 relative overflow-hidden z-10">
       
       {/* Background Glow */}
-      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-3/4 h-32 bg-gradient-to-r from-sky-500/10 via-indigo-500/10 to-purple-500/10 blur-3xl pointer-events-none" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom,rgba(56,189,248,0.08),transparent_70%)] pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12 border-b border-slate-800/60 pb-12">
@@ -77,7 +66,7 @@ export default function Footer() {
         </div>
 
         {/* Bottom */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
           <p>&copy; {new Date().getFullYear()} InsightForge AI. All rights reserved.</p>
           <div className="flex items-center gap-6">
             <Link href="/" className="hover:text-slate-400 transition-colors">Privacy Policy</Link>

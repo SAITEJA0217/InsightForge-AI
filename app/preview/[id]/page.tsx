@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { getServerSession, isAdminSession } from '../../../lib/auth/session';
 import { getLeadByIdFromStore, getLeadByIdForUser } from '../../../lib/db/leads';
 import ReportPreview from '../../../components/ReportPreview';
+import Footer from '../../../components/Footer';
 import Link from 'next/link';
 import { ArrowLeft, AlertTriangle } from 'lucide-react';
 
@@ -44,9 +45,10 @@ export default async function PreviewPage(
           <span>Back to Admin Dashboard</span>
         </Link>
       </div>
-      <main>
+      <main className="flex-1">
         <ReportPreview lead={lead} />
       </main>
+      <Footer />
     </div>
   );
 }

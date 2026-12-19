@@ -7,6 +7,7 @@ import { Sparkles, Mail, Lock, ArrowRight, Loader2, ShieldAlert } from 'lucide-r
 import { useAuth } from '@/components/auth/AuthContext';
 import { useToast } from '@/hooks/useToast';
 import { loginSchema } from '@/lib/validations';
+import Footer from '@/components/Footer';
 
 function LoginFormContent() {
   const searchParams = useSearchParams();
@@ -162,8 +163,11 @@ function LoginFormContent() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-slate-950" />}>
-      <LoginFormContent />
-    </Suspense>
+    <>
+      <Suspense fallback={<div className="min-h-screen bg-slate-950" />}>
+        <LoginFormContent />
+      </Suspense>
+      <Footer />
+    </>
   );
 }

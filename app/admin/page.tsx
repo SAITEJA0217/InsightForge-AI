@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { ShieldAlert, ArrowLeft } from 'lucide-react';
 import { getServerSession, isAdminSession } from '@/lib/auth/session';
 import AdminTable from '../../components/AdminTable';
+import Footer from '../../components/Footer';
 
 export default async function AdminPage() {
   const session = await getServerSession();
@@ -31,10 +32,11 @@ export default async function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 overflow-hidden selection:bg-sky-500/30 selection:text-sky-200">
-      <main>
+    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 overflow-hidden selection:bg-sky-500/30 selection:text-sky-200">
+      <main className="flex-1">
         <AdminTable />
       </main>
+      <Footer />
     </div>
   );
 }
