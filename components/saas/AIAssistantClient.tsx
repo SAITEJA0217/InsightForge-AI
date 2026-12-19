@@ -294,6 +294,7 @@ export default function AIAssistantClient() {
         />
         <button
           type="submit"
+          aria-label="Send message"
           disabled={sending || !input.trim()}
           className="px-5 py-3.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white font-semibold text-sm inline-flex items-center gap-2 disabled:opacity-50 transition-all"
         >
