@@ -2,20 +2,32 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Menu, X, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Sparkles, Menu, X, ArrowRight, ShieldCheck, LogOut, User } from 'lucide-react';
+import { useAuth } from './auth/AuthContext';
 import { cn } from '../utils/cn';
 
 const WORKSPACE_PREFIXES = ['/dashboard', '/analytics', '/ai-assistant', '/reports', '/settings', '/profile'];
 
 export default function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user, profile, loading, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   if (WORKSPACE_PREFIXES.some((prefix) => pathname?.startsWith(prefix))) {
     return null;
   }
+
+  const displayName = profile?.displayName || user?.displayName;
+
+  const handleLogout = async () => {
+    await logout();
+    setMobileMenuOpen(false);
+    router.push('/login');
+    router.refresh();
+  };
 
   const navLinks = [
     { name: 'Home', href: '/' },
@@ -74,12 +86,32 @@ export default function Navbar() {
 
         {/* CTA */}
         <div className="hidden md:flex items-center gap-3">
-          <Link
-            href="/login"
-            className="px-4 py-2 rounded-full text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-900 transition-colors"
-          >
-            Sign In
-          </Link>
+          {!loading && user ? (
+            <>
+              <Link
+                href="/dashboard"
+                className="px-4 py-2 rounded-full text-sm font-medium text-slate-200 hover:text-white bg-slate-900/80 border border-slate-800 hover:border-slate-700 inline-flex items-center gap-2 transition-colors"
+              >
+                <User className="w-4 h-4 text-sky-400" />
+                <span className="max-w-[140px] truncate">{displayName}</span>
+              </Link>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="px-3.5 py-2 rounded-full text-sm font-medium text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 inline-flex items-center gap-1.5 transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Sign Out</span>
+              </button>
+            </>
+          ) : !loading ? (
+            <Link
+              href="/login"
+              className="px-4 py-2 rounded-full text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-900 transition-colors"
+            >
+              Sign In
+            </Link>
+          ) : null}
           <Link
             href="/lead"
             className="relative group px-6 py-2.5 rounded-full overflow-hidden bg-gradient-to-r from-sky-500 to-indigo-500 p-[1px] font-semibold text-sm shadow-lg shadow-sky-500/20 active:scale-95 transition-all duration-200 focus:outline-none"
@@ -130,6 +162,25 @@ export default function Navbar() {
                   </Link>
                 );
               })}
+              {!loading && user ? (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="px-4 py-3 rounded-xl text-base font-medium text-rose-300 hover:bg-rose-500/10 flex items-center justify-between transition-colors"
+                >
+                  <span>Sign Out ({displayName})</span>
+                  <LogOut className="w-4 h-4" />
+                </button>
+              ) : !loading ? (
+                <Link
+                  href="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="px-4 py-3 rounded-xl text-base font-medium text-slate-300 hover:bg-slate-900 hover:text-white flex items-center justify-between transition-colors"
+                >
+                  <span>Sign In</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              ) : null}
               <Link
                 href="/lead"
                 onClick={() => setMobileMenuOpen(false)}
