@@ -50,6 +50,14 @@ export interface AIAnalysis {
     aiReadiness: number;
     messaging: number;
   };
+  scoreExplanations?: {
+    criteria?: string;
+    overall: string;
+    seo: string;
+    ux: string;
+    aiReadiness: string;
+    messaging: string;
+  };
 }
 
 export interface Lead {

@@ -59,7 +59,12 @@ export async function GET(
         return NextResponse.json({ success: false, error: 'PDF not found and cannot be generated' }, { status: 404 });
       }
 
-      const pdfHtml = getPdfHtmlTemplate(ownedLead, ownedLead.scrapedData, ownedLead.aiAnalysis);
+      const pdfHtml = getPdfHtmlTemplate(
+        ownedLead,
+        ownedLead.scrapedData,
+        ownedLead.aiAnalysis,
+        ownedLead.aiSource || 'fallback'
+      );
       const pdfBuffer = await generatePdfBuffer(pdfHtml);
 
       await fs.mkdir(pdfDir, { recursive: true });

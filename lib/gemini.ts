@@ -21,18 +21,25 @@ export async function generateAIAnalysisWithMeta(
   scrapedData: ScrapedData
 ): Promise<AIAnalysisResult> {
   const apiKey = process.env.GEMINI_API_KEY;
+  const normalizedGoals = businessGoals.trim();
+  const normalizedPainPoints = painPoints.trim();
+  const goalsText = normalizedGoals || 'Not submitted by user';
+  const painPointsText = normalizedPainPoints || 'Not submitted by user';
 
   const prompt = `
-You are an elite AI & Digital Transformation Consultant working for InsightForge AI. 
-Analyze the following business and generate a highly personalized, executive-level Business Audit & AI Growth Report.
-Do NOT generate generic fluff. Every section must be directly contextualized to the company's stated goals, pain points, and scraped website data.
+You are an AI & Digital Transformation Consultant working for InsightForge AI.
+Analyze the following business and generate a grounded, factual Business Audit & AI Growth Report.
+STRICT GROUNDING RULES:
+1. Only cite products, services, headings, or capabilities that appear in the SCRAPED WEBSITE DATA or COMPANY CONTEXT below. Do NOT invent products, business models, or capabilities.
+2. If businessGoals or painPoints is "Not submitted by user", explicitly state that no objective/pain point was submitted — do NOT claim the user submitted one.
+3. For auditScores, derive integer scores (0-100) from the actual scraped website evidence and explain every score in scoreExplanations. If website evidence is missing for a dimension, mark its explanation as "Not assessed (insufficient website evidence)".
 
 ---
 ### COMPANY CONTEXT
 - **Company Name:** ${companyName}
 - **Industry:** ${industry}
-- **Primary Business Goals:** ${businessGoals}
-- **Stated Pain Points:** ${painPoints}
+- **Primary Business Goals:** ${goalsText}
+- **Stated Pain Points:** ${painPointsText}
 
 ### SCRAPED WEBSITE DATA
 - **Meta Title:** ${scrapedData.metaTitle}
@@ -45,72 +52,80 @@ Do NOT generate generic fluff. Every section must be directly contextualized to 
 ---
 
 ### REQUIRED OUTPUT FORMAT (JSON ONLY)
-You must respond strictly with a valid JSON object matching the exact structure below. Do NOT include markdown formatting (\`\`\`json) or any outside text.
+Respond strictly with a valid JSON object matching the exact structure below (no markdown fences):
 
 {
-  "companyOverview": "A sophisticated, executive summary of what the company does, contextualized within their market.",
-  "industryUnderstanding": "Deep analysis of current trends, headwinds, and digital disruption occurring specifically in the ${industry} sector.",
-  "websiteAudit": "A thorough critique of their web presence based on the scraped data, addressing messaging clarity and conversion funnels.",
-  "uxAnalysis": "Evaluation of user journeys, CTA placement, and friction points for potential clients.",
-  "seoObservations": "Strategic search engine optimization critique, highlighting technical gaps and organic growth opportunities.",
+  "companyOverview": "Factual overview of ${companyName} in ${industry}, grounded strictly in scraped metadata and headings.",
+  "industryUnderstanding": "Digital transformation and AI adoption context specific to ${industry}.",
+  "websiteAudit": "Critique grounded in the scraped metaTitle, metaDescription, headings, and CTAs.",
+  "uxAnalysis": "Evaluation of CTA clarity and user journey friction based on detected CTAs.",
+  "seoObservations": "Technical SEO critique grounded in scraped SEO observations.",
   "aiAutomationOpportunities": [
     {
-      "title": "Specific AI/Automation Use Case 1 (e.g., Autonomous Inbound Lead Qualification)",
-      "description": "Detailed explanation of how this solves their specific pain point (${painPoints}).",
+      "title": "AI Automation Opportunity 1",
+      "description": "Concrete workflow improvement aligned with submitted context (${painPointsText}).",
       "impact": "High",
       "effort": "Low"
     },
     {
-      "title": "Specific AI/Automation Use Case 2",
-      "description": "Detailed explanation aligned with achieving their goal (${businessGoals}).",
+      "title": "AI Automation Opportunity 2",
+      "description": "Concrete workflow improvement aligned with submitted context (${goalsText}).",
       "impact": "High",
       "effort": "Medium"
     },
     {
-      "title": "Specific AI/Automation Use Case 3",
-      "description": "Operational efficiency or customer success AI agent.",
+      "title": "AI Automation Opportunity 3",
+      "description": "Operational efficiency or customer onboarding automation.",
       "impact": "Medium",
       "effort": "Low"
     }
   ],
   "growthRecommendations": [
-    "Actionable strategic recommendation 1 tailored to ${businessGoals}",
-    "Actionable strategic recommendation 2",
-    "Actionable strategic recommendation 3",
-    "Actionable strategic recommendation 4"
+    "Recommendation 1 grounded in observed website gaps",
+    "Recommendation 2",
+    "Recommendation 3",
+    "Recommendation 4"
   ],
-  "personalizedInsights": "A powerful, concluding executive synthesis explaining the exact ROI and competitive advantage they will gain by implementing these changes.",
+  "personalizedInsights": "Concluding synthesis distinguishing observed website facts from AI-generated recommendations.",
   "leadNurturingSuggestions": [
-    "Immediate follow-up sequence strategy (Day 1-3)",
-    "Value-add content sharing strategy (Day 5-7)",
-    "Executive outreach or demo closing strategy (Day 10+)"
+    "Day 1-3 follow-up strategy",
+    "Day 5-7 value-add strategy",
+    "Day 10+ executive outreach strategy"
   ],
   "aiImplementationRoadmap": [
     {
-      "phase": "Phase 1: Discovery & Data Ingestion",
+      "phase": "Phase 1: Discovery & Ingestion",
       "title": "Infrastructure & Workflow Mapping",
-      "description": "Connecting existing data silos and setting up automated scraper/intake pipelines.",
+      "description": "Connect intake forms and data pipelines for ${companyName}.",
       "duration": "2 Weeks"
     },
     {
       "phase": "Phase 2: Intelligent Automation",
-      "title": "Custom AI Agent Fine-Tuning",
-      "description": "Deploying LLMs trained on ${companyName} internal knowledge base to resolve ${painPoints}.",
+      "title": "AI Workflow Deployment",
+      "description": "Deploy automated qualification and routing tailored to ${industry}.",
       "duration": "4 Weeks"
     },
     {
       "phase": "Phase 3: Scale & Optimization",
-      "title": "Autonomous Growth Loops",
-      "description": "Launching predictive analytics and continuous automated lead nurturing workflows.",
+      "title": "Continuous Measurement",
+      "description": "Track conversion lift and refine automated workflows.",
       "duration": "3 Weeks"
     }
   ],
   "auditScores": {
-    "overall": 86,
-    "seo": 82,
-    "ux": 88,
-    "aiReadiness": 92,
-    "messaging": 84
+    "overall": 0,
+    "seo": 0,
+    "ux": 0,
+    "aiReadiness": 0,
+    "messaging": 0
+  },
+  "scoreExplanations": {
+    "criteria": "Scores are derived from scraped on-page metadata, heading hierarchy, CTA presence, and submitted workflow context.",
+    "overall": "Weighted summary of assessed dimensions.",
+    "seo": "Explanation citing metaTitle, metaDescription, H1 count, and alt attributes.",
+    "ux": "Explanation citing detected CTAs and navigation clarity.",
+    "aiReadiness": "Explanation citing automation readiness and submitted goals/pain points.",
+    "messaging": "Explanation citing H1/meta value proposition clarity."
   }
 }
 `;
@@ -177,71 +192,104 @@ function generateFallbackAIAnalysis(
   painPoints: string,
   scrapedData: ScrapedData
 ): AIAnalysis {
-  // Generate highly contextualized content based on input strings
+  const hasGoals = Boolean(businessGoals.trim());
+  const hasPainPoints = Boolean(painPoints.trim());
+  const hasMetaTitle = Boolean(scrapedData.metaTitle?.trim());
+  const hasMetaDesc = Boolean(scrapedData.metaDescription?.trim());
+  const hasH1 = Boolean(scrapedData.headings?.h1?.length);
+  const hasCtas = Boolean(scrapedData.ctaAnalysis?.length);
+
+  const seoScore = (hasMetaTitle ? 30 : 10) + (hasMetaDesc ? 25 : 10) + (hasH1 ? 25 : 10);
+  const uxScore = hasCtas ? 75 : 50;
+  const messagingScore = (hasH1 ? 40 : 20) + (hasMetaDesc ? 35 : 15);
+  const aiReadinessScore = (hasGoals ? 40 : 20) + (hasPainPoints ? 40 : 20);
+  const overallScore = Math.round((seoScore + uxScore + messagingScore + aiReadinessScore) / 4);
+
+  const goalsPhrase = hasGoals
+    ? `your submitted objective ("${businessGoals.trim()}")`
+    : 'general growth efficiency (no business objectives were submitted)';
+  const painPhrase = hasPainPoints
+    ? `your submitted pain point ("${painPoints.trim()}")`
+    : 'manual workflow bottlenecks (no pain points were submitted)';
+
   return {
-    companyOverview: `${companyName} is a dynamic organization operating within the highly competitive ${industry} sector. By evaluating their current digital footprint, it is evident that the company possesses strong foundational assets but requires advanced technological leverage to scale efficiently.`,
-    industryUnderstanding: `The ${industry} industry is currently undergoing a massive structural shift driven by artificial intelligence and automated workflows. Organizations that rely on manual qualification and legacy communication pipelines are experiencing escalating customer acquisition costs (CAC) and prolonged sales cycles.`,
-    websiteAudit: `An analysis of ${scrapedData.metaTitle || companyName} reveals a professional aesthetic, but the conversion architecture lacks distinct, conversational funnels. The primary messaging (${scrapedData.headings.h1[0] || 'Welcome'}) must be re-aligned to directly target enterprise decision-makers.`,
-    uxAnalysis: `While the navigation hierarchy is functional, potential prospects face friction when attempting to self-qualify. Replacing static lead forms with an interactive, AI-driven discovery experience will significantly boost conversion rates.`,
-    seoObservations: `On-page elements indicate foundational SEO compliance. However, to dominate organic search within the ${industry} space, ${companyName} must deploy rich schema markup and programmatic SEO landing pages targeting core service clusters.`,
+    companyOverview: `${companyName} operates in the ${industry} sector. Based on scraped metadata (${scrapedData.metaTitle || 'Meta title not assessed'}), this report summarizes observed website signals alongside AI-generated recommendations.`,
+    industryUnderstanding: `Organizations in ${industry} increasingly use automated lead qualification and structured analytics to reduce manual discovery overhead.`,
+    websiteAudit: `Scraped page title: "${scrapedData.metaTitle || 'Not assessed'}". Primary heading: "${scrapedData.headings.h1[0] || 'Not assessed'}".`,
+    uxAnalysis: hasCtas
+      ? `Detected ${scrapedData.ctaAnalysis.length} call-to-action element(s) (${scrapedData.ctaAnalysis.slice(0, 3).join(', ')}).`
+      : 'No explicit call-to-action elements were detected in the scraped HTML; UX conversion readiness is partially assessed.',
+    seoObservations: scrapedData.seoObservations.length
+      ? scrapedData.seoObservations.join('; ')
+      : 'Basic on-page SEO tags were checked; advanced schema markup was not assessed.',
     aiAutomationOpportunities: [
       {
-        title: 'Autonomous Lead Enrichment & Scoring',
-        description: `Directly resolves your pain point: "${painPoints}". By deploying an automated scraping and enrichment pipeline, inbound leads are instantly scored and routed without manual intervention.`,
+        title: 'Automated Lead Enrichment & Scoring',
+        description: `Addresses ${painPhrase} by automating inbound lead data extraction and prioritization.`,
         impact: 'High',
-        effort: 'Low'
+        effort: 'Low',
       },
       {
-        title: 'Conversational AI Sales Assistant',
-        description: `Directly aligns with your goal: "${businessGoals}". An AI agent trained on your technical whitepapers and pricing models can engage prospects 24/7, answering tier-1 questions and booking qualified meetings.`,
+        title: 'Interactive Qualification Workflow',
+        description: `Supports ${goalsPhrase} through structured prospect intake and automated audit delivery.`,
         impact: 'High',
-        effort: 'Medium'
+        effort: 'Medium',
       },
       {
         title: 'Automated Client Onboarding Workflows',
-        description: `Eliminates administrative bottlenecks by automatically generating personalized onboarding portals, contracts, and kickoff documentation upon deal closure.`,
+        description: `Reduces manual handoff overhead between lead capture and initial consultation.`,
         impact: 'Medium',
-        effort: 'Low'
-      }
+        effort: 'Low',
+      },
     ],
     growthRecommendations: [
-      `Implement dynamic, AI-personalized landing pages tailored to specific prospect industries`,
-      `Deploy an automated PDF audit generator (similar to InsightForge) to capture high-intent enterprise leads`,
-      `Establish a predictive lead scoring model integrated directly into your existing CRM`,
-      `Restructure website CTAs from generic "${scrapedData.ctaAnalysis[0] || 'Contact Us'}" to high-value interactive assessments`
+      `Align primary H1 and meta description with ${industry} buyer intent.`,
+      `Replace generic "${scrapedData.ctaAnalysis[0] || 'Contact Us'}" CTAs with structured audit intake.`,
+      `Add schema markup and clear service-page internal linking.`,
     ],
-    personalizedInsights: `By transitioning from manual qualification to an AI-powered autonomous workflow, ${companyName} can effectively neutralize its primary bottleneck (${painPoints}) while accelerating progress toward its core objective (${businessGoals}). We estimate a 35% reduction in sales cycle duration within the first 60 days of deployment.`,
+    personalizedInsights: `This fallback synthesis separates observed website signals from AI-generated recommendations. ${hasGoals ? '' : 'Note: No business objectives were submitted. '}${hasPainPoints ? '' : 'Note: No pain points were submitted.'}`.trim(),
     leadNurturingSuggestions: [
-      `Day 1: Send an automated, highly customized executive summary highlighting 3 quick-win opportunities`,
-      `Day 3: Deliver a personalized video walkthrough or case study demonstrating ROI in the ${industry} sector`,
-      `Day 7: Extend an exclusive invitation to a private executive roundtable or one-on-one AI strategy mapping session`
+      `Day 1: Share the executive audit summary with key stakeholders.`,
+      `Day 3: Follow up with a tailored ${industry} implementation checklist.`,
+      `Day 7: Schedule a discovery call to prioritize Phase 1 automation.`,
     ],
     aiImplementationRoadmap: [
       {
         phase: 'Phase 1: Discovery & Ingestion',
         title: 'Infrastructure & Workflow Mapping',
-        description: `Audit existing data silos, configure automated webhooks, and deploy the foundational lead enrichment scraper.`,
-        duration: '2 Weeks'
+        description: `Audit intake forms and configure automated lead enrichment for ${companyName}.`,
+        duration: '2 Weeks',
       },
       {
         phase: 'Phase 2: Intelligent Automation',
-        title: 'Custom AI Agent Fine-Tuning',
-        description: `Train dedicated LLMs on ${companyName} internal documentation, sales scripts, and product architecture.`,
-        duration: '3 Weeks'
+        title: 'Workflow Automation Deployment',
+        description: `Implement automated qualification and reporting workflows aligned with ${industry}.`,
+        duration: '3 Weeks',
       },
       {
         phase: 'Phase 3: Scale & Optimization',
-        title: 'Autonomous Growth Loops',
-        description: `Launch predictive analytics dashboards and activate automated, multi-channel lead nurturing sequences.`,
-        duration: '2 Weeks'
-      }
+        title: 'Measurement & Iteration',
+        description: `Review conversion metrics and refine lead nurturing sequences.`,
+        duration: '2 Weeks',
+      },
     ],
     auditScores: {
-      overall: 88,
-      seo: 84,
-      ux: 90,
-      aiReadiness: 94,
-      messaging: 85
-    }
+      overall: overallScore,
+      seo: seoScore,
+      ux: uxScore,
+      aiReadiness: aiReadinessScore,
+      messaging: messagingScore,
+    },
+    scoreExplanations: {
+      criteria:
+        'Scores (0-100) are calculated from scraped on-page metadata, H1 presence, detected CTAs, and submitted business context.',
+      overall: `Average of SEO (${seoScore}), UX (${uxScore}), Messaging (${messagingScore}), and AI Readiness (${aiReadinessScore}).`,
+      seo: `Based on meta title (${hasMetaTitle ? 'present' : 'missing'}), meta description (${hasMetaDesc ? 'present' : 'missing'}), and H1 (${hasH1 ? 'present' : 'missing'}).`,
+      ux: hasCtas
+        ? `Based on ${scrapedData.ctaAnalysis.length} detected CTA(s) in scraped HTML.`
+        : 'Not fully assessed (no CTAs detected in scraped HTML).',
+      aiReadiness: `Based on submitted context (goals: ${hasGoals ? 'provided' : 'not submitted'}, pain points: ${hasPainPoints ? 'provided' : 'not submitted'}).`,
+      messaging: `Based on primary H1 and meta description clarity.`,
+    },
   };
 }

@@ -7,6 +7,7 @@ import { leadFormSchema } from '@/lib/validations';
 import { getServerSession } from '@/lib/auth/session';
 import { saveLeadForStore, updateLeadForStore } from '@/lib/db/leads';
 import { getWritableDataDir } from '@/lib/db/paths';
+import { normalizeContactName } from '@/lib/utils/lead-normalize';
 import { checkDistributedRateLimit } from '@/lib/security/rate-limit';
 import { scrapeWebsite } from '@/lib/scraper';
 import { generateAIAnalysisWithMeta } from '@/lib/gemini';
@@ -57,7 +58,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const leadData = validationResult.data;
+    const rawLeadData = validationResult.data;
+    const leadData = {
+      ...rawLeadData,
+      fullName: normalizeContactName(rawLeadData.fullName),
+    };
     leadId = `lead-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
     const timestamp = new Date().toISOString();
 
@@ -99,7 +104,7 @@ export async function POST(request: Request) {
 
     let pdfBuffer: Buffer;
     try {
-      const pdfHtml = getPdfHtmlTemplate(leadData, scrapedData, aiAnalysis);
+      const pdfHtml = getPdfHtmlTemplate(leadData, scrapedData, aiAnalysis, aiResult.source);
       pdfBuffer = await generatePdfBuffer(pdfHtml);
     } catch (pdfErr: unknown) {
       const pdfMsg = pdfErr instanceof Error ? pdfErr.message : 'PDF generation failed';

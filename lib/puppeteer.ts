@@ -87,6 +87,11 @@ export async function generatePdfBuffer(htmlContent: string): Promise<Buffer> {
     const pdfUint8Array = await page.pdf({
       format: 'A4',
       printBackground: true,
+      preferCSSPageSize: true,
+      displayHeaderFooter: true,
+      headerTemplate: '<div></div>',
+      footerTemplate:
+        '<div style="width:100%;font-family:Inter,Arial,sans-serif;font-size:9px;color:#94a3b8;padding:0 16mm;display:flex;justify-content:space-between;align-items:center;"><span>InsightForge AI &bull; Confidential Audit Report</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>',
       margin: {
         top: '0px',
         right: '0px',
