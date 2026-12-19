@@ -65,8 +65,8 @@ test.describe('Production Smoke Tests — Local & Mocked Flows', () => {
     expect(leadRes.status).toBe(200);
     expect(leadRes.data.success).toBe(true);
     expect(leadRes.data.data.reportStatus).toBe('completed');
-    if (!HAS_LIVE_RESEND) expect(leadRes.data.data.emailStatus).toBe('failed');
-    if (!HAS_LIVE_GOOGLE) expect(leadRes.data.data.pdfArchiveStatus).toBe('failed');
+    if (!HAS_LIVE_RESEND) expect(leadRes.data.data.emailStatus).toBe('skipped');
+    if (!HAS_LIVE_GOOGLE) expect(leadRes.data.data.pdfArchiveStatus).toBe('skipped');
 
     // Verify Admin Dashboard & PDF download
     await page.goto('/admin');

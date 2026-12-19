@@ -9,7 +9,7 @@ import { saveLeadForStore, updateLeadForStore } from '@/lib/db/leads';
 import { getWritableDataDir } from '@/lib/db/paths';
 import { checkDistributedRateLimit } from '@/lib/security/rate-limit';
 import { scrapeWebsite } from '@/lib/scraper';
-import { generateAIAnalysis } from '@/lib/gemini';
+import { generateAIAnalysisWithMeta } from '@/lib/gemini';
 import { getPdfHtmlTemplate } from '@/templates/pdfTemplate';
 import { generatePdfBuffer } from '@/lib/puppeteer';
 import { getEmailHtmlTemplate } from '@/templates/emailTemplate';
@@ -20,6 +20,7 @@ import { Lead } from '@/types';
 import { logger } from '@/utils/logger';
 
 export async function POST(request: Request) {
+  let leadId: string | undefined;
   try {
     const forwardedFor = request.headers.get('x-forwarded-for') || 'local';
     const rate = await checkDistributedRateLimit(`lead:${forwardedFor}`, 15, 60_000);
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
 
     const session = await getServerSession();
     const body = await request.json();
-    logger.info('Received new lead submission:', body);
+    logger.info('Received new lead submission for company:', body?.companyName);
 
     // STEP 1: Validate all fields
     const validationResult = leadFormSchema.safeParse(body);
@@ -57,10 +58,9 @@ export async function POST(request: Request) {
     }
 
     const leadData = validationResult.data;
-    const leadId = `lead-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+    leadId = `lead-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
     const timestamp = new Date().toISOString();
 
-    // Initial Lead Object
     const initialLead: Lead = {
       id: leadId,
       ...(session?.uid ? { userId: session.uid } : {}),
@@ -71,31 +71,48 @@ export async function POST(request: Request) {
       pdfArchiveStatus: 'pending',
     };
 
-    // Save initial state
     await saveLeadForStore(initialLead);
-
     logger.info(`Starting automation workflow for lead ${leadId}...`);
 
     // STEP 2: Scrape website data (SSRF-protected)
     await updateLeadForStore(leadId, { reportStatus: 'scraping' });
     const scrapedData = await scrapeWebsite(leadData.websiteUrl, leadData.companyName, leadData.industry);
 
-    // STEP 3: Generate AI Analysis
+    // STEP 3: Generate AI Analysis (with explicit Gemini vs fallback source)
     await updateLeadForStore(leadId, { reportStatus: 'analyzing', scrapedData });
-    const aiAnalysis = await generateAIAnalysis(
+    const aiResult = await generateAIAnalysisWithMeta(
       leadData.companyName,
       leadData.industry,
       leadData.businessGoals,
       leadData.painPoints,
       scrapedData
     );
+    const aiAnalysis = aiResult.analysis;
 
-    // STEP 4: Generate Premium PDF
-    await updateLeadForStore(leadId, { reportStatus: 'generating_pdf', aiAnalysis });
-    const pdfHtml = getPdfHtmlTemplate(leadData, scrapedData, aiAnalysis);
-    const pdfBuffer = await generatePdfBuffer(pdfHtml);
+    // STEP 4: Generate Premium PDF (explicit failure if Chromium cannot launch)
+    await updateLeadForStore(leadId, {
+      reportStatus: 'generating_pdf',
+      aiAnalysis,
+      aiSource: aiResult.source,
+      aiStatus: aiResult.status,
+    });
 
-    // Save PDF buffer in writable data directory
+    let pdfBuffer: Buffer;
+    try {
+      const pdfHtml = getPdfHtmlTemplate(leadData, scrapedData, aiAnalysis);
+      pdfBuffer = await generatePdfBuffer(pdfHtml);
+    } catch (pdfErr: unknown) {
+      const pdfMsg = pdfErr instanceof Error ? pdfErr.message : 'PDF generation failed';
+      await updateLeadForStore(leadId, {
+        reportStatus: 'failed',
+        error: pdfMsg,
+      });
+      return NextResponse.json(
+        { success: false, leadId, error: 'PDF generation failed', message: pdfMsg },
+        { status: 500 }
+      );
+    }
+
     const dataDir = await getWritableDataDir();
     const pdfDir = path.join(dataDir, 'pdfs');
     await fs.mkdir(pdfDir, { recursive: true });
@@ -103,7 +120,7 @@ export async function POST(request: Request) {
     await fs.writeFile(pdfFilePath, pdfBuffer);
     const pdfUrl = `/api/pdf/${leadId}`;
 
-    // STEP 5: Email the PDF to the lead
+    // STEP 5: Optional Email Delivery (missing credentials -> skipped)
     const emailHtml = getEmailHtmlTemplate(leadData, aiAnalysis);
     const emailResult = await sendAuditEmail(
       leadData.email,
@@ -112,45 +129,85 @@ export async function POST(request: Request) {
       emailHtml,
       pdfBuffer
     );
-    const emailStatus = emailResult.success ? 'sent' : 'failed';
+    const emailStatus: Lead['emailStatus'] = emailResult.success
+      ? 'sent'
+      : emailResult.status === 'missing_credentials'
+      ? 'skipped'
+      : 'failed';
 
-    // STEP 6: Archive generated PDF into Google Drive
+    // STEP 6: Optional Google Drive Archival (missing credentials -> skipped)
     const fileName = `${leadData.companyName.replace(/[^a-zA-Z0-9]/g, '_')}_Audit_${leadId}.pdf`;
     const driveResult = await uploadPdfToDrive(fileName, pdfBuffer);
-    const pdfArchiveStatus = driveResult.success ? 'archived' : 'failed';
+    const pdfArchiveStatus: Lead['pdfArchiveStatus'] = driveResult.success
+      ? 'archived'
+      : driveResult.status === 'missing_credentials'
+      ? 'skipped'
+      : 'failed';
 
-    // STEP 7: Save lead details into Google Sheets
+    // STEP 7: Optional Google Sheets Logging
+    const sheetResult = await appendLeadToSheet({
+      ...initialLead,
+      reportStatus: 'completed',
+      emailStatus,
+      pdfArchiveStatus,
+      aiSource: aiResult.source,
+      aiStatus: aiResult.status,
+      scrapedData,
+      aiAnalysis,
+      pdfUrl,
+      ...(driveResult.fileId ? { driveFileId: driveResult.fileId } : {}),
+    });
+
     const finalLeadState: Lead = {
       ...initialLead,
       reportStatus: 'completed',
       emailStatus,
       pdfArchiveStatus,
+      aiSource: aiResult.source,
+      aiStatus: aiResult.status,
+      sheetsStatus: sheetResult.status,
       scrapedData,
       aiAnalysis,
       pdfUrl,
-      driveFileId: driveResult.fileId,
+      ...(driveResult.fileId ? { driveFileId: driveResult.fileId } : {}),
     };
+
     await updateLeadForStore(leadId, {
       reportStatus: 'completed',
       emailStatus,
       pdfArchiveStatus,
+      aiSource: aiResult.source,
+      aiStatus: aiResult.status,
+      sheetsStatus: sheetResult.status,
       scrapedData,
       aiAnalysis,
       pdfUrl,
-      driveFileId: driveResult.fileId,
+      ...(driveResult.fileId ? { driveFileId: driveResult.fileId } : {}),
     });
-    await appendLeadToSheet(finalLeadState);
 
-    logger.success(`Automation workflow completed successfully for lead ${leadId}.`);
+    logger.success(`Automation workflow completed for lead ${leadId}.`);
     return NextResponse.json({
       success: true,
       leadId,
       message: 'Workflow completed successfully',
+      integrations: {
+        ai: { source: aiResult.source, status: aiResult.status },
+        email: { status: emailResult.status, delivery: emailStatus },
+        drive: { status: driveResult.status, archive: pdfArchiveStatus },
+        sheets: { status: sheetResult.status },
+      },
       data: finalLeadState,
     });
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : 'Internal server error';
     logger.error(`Unhandled error in lead automation workflow: ${msg}`);
+    if (leadId) {
+      try {
+        await updateLeadForStore(leadId, { reportStatus: 'failed', error: msg });
+      } catch {
+        // Ignore secondary persistence error
+      }
+    }
     return NextResponse.json(
       { success: false, error: 'Internal server error', message: msg },
       { status: 500 }

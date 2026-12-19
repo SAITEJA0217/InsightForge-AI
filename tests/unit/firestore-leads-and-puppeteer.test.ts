@@ -3,12 +3,16 @@ import * as adminModule from '@/lib/firebase/admin';
 import * as sessionModule from '@/lib/auth/session';
 import {
   saveLeadForStore,
+  updateLeadForStore,
   getAllLeadsForAdmin,
   getLeadByIdFromStore,
+  normalizeLeadRecord,
+  normalizeLeadUpdates,
 } from '@/lib/db/leads';
 import { migrateLocalLeadsToFirestore } from '@/lib/db/migrate-leads';
 import { GET as getLeadsApi } from '@/app/api/leads/route';
-import { isServerlessEnvironment, resolvePuppeteerConfig } from '@/lib/puppeteer';
+import { isServerlessEnvironment, resolvePuppeteerConfig, generatePdfBuffer } from '@/lib/puppeteer';
+import { generateAIAnalysisWithMeta } from '@/lib/gemini';
 import { Lead } from '@/types';
 
 const sampleLead: Lead = {
@@ -166,5 +170,85 @@ describe('Puppeteer Runtime Selection', () => {
     const cfg = await resolvePuppeteerConfig();
     expect(cfg.mode).toBe('serverless');
     expect(cfg.executablePath).toBe('/usr/bin/chromium');
+  });
+
+  it('throws explicit PDF generation failure when serverless Chromium binary does not exist', async () => {
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('PUPPETEER_EXECUTABLE_PATH', '/nonexistent/path/to/chromium');
+
+    await expect(generatePdfBuffer('<html><body>Test</body></html>')).rejects.toThrow(
+      /PDF generation failed \(serverless mode/
+    );
+  });
+});
+
+describe('Firestore Optional Field Normalization & Gemini Metadata', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('omits undefined optional fields such as driveFileId before Firestore write', async () => {
+    const normalized = normalizeLeadRecord({
+      ...sampleLead,
+      driveFileId: undefined,
+      pdfUrl: undefined,
+      error: undefined,
+    });
+    expect('driveFileId' in normalized).toBe(false);
+    expect('pdfUrl' in normalized).toBe(false);
+    expect('error' in normalized).toBe(false);
+
+    const normalizedUpdates = normalizeLeadUpdates({
+      reportStatus: 'completed',
+      emailStatus: 'skipped',
+      pdfArchiveStatus: 'skipped',
+      driveFileId: undefined,
+    });
+    expect('driveFileId' in normalizedUpdates).toBe(false);
+    expect(normalizedUpdates.emailStatus).toBe('skipped');
+    expect(normalizedUpdates.pdfArchiveStatus).toBe('skipped');
+
+    const setMock = vi.fn().mockResolvedValue(undefined);
+    const mockDb = {
+      collection: vi.fn(() => ({
+        doc: vi.fn(() => ({ set: setMock })),
+      })),
+    };
+    vi.spyOn(adminModule, 'isFirebaseAdminConfigured').mockReturnValue(true);
+    vi.spyOn(adminModule, 'getAdminDb').mockReturnValue(
+      mockDb as unknown as ReturnType<typeof adminModule.getAdminDb>
+    );
+
+    await updateLeadForStore('lead-fs-1', {
+      reportStatus: 'completed',
+      emailStatus: 'skipped',
+      pdfArchiveStatus: 'skipped',
+      driveFileId: undefined,
+    });
+
+    const writtenArg = setMock.mock.calls[0][0] as Record<string, unknown>;
+    expect('driveFileId' in writtenArg).toBe(false);
+  });
+
+  it('distinguishes fallback AI analysis from live Gemini output when GEMINI_API_KEY is missing', async () => {
+    vi.stubEnv('GEMINI_API_KEY', '');
+    const res = await generateAIAnalysisWithMeta(
+      'Acme',
+      'SaaS',
+      'Grow pipeline',
+      'Manual work',
+      {
+        metaTitle: 'Acme',
+        metaDescription: 'Acme desc',
+        headings: { h1: ['Acme'], h2: [], h3: [] },
+        services: [],
+        productKeywords: [],
+        ctaAnalysis: [],
+        seoObservations: [],
+      }
+    );
+    expect(res.source).toBe('fallback');
+    expect(res.status).toBe('missing_credentials');
+    vi.unstubAllEnvs();
   });
 });

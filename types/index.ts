@@ -64,8 +64,11 @@ export interface Lead {
   painPoints: string;
   timestamp: string;
   reportStatus: 'pending' | 'scraping' | 'analyzing' | 'generating_pdf' | 'completed' | 'failed';
-  emailStatus: 'pending' | 'sent' | 'failed';
-  pdfArchiveStatus: 'pending' | 'archived' | 'failed';
+  emailStatus: 'pending' | 'sent' | 'skipped' | 'failed';
+  pdfArchiveStatus: 'pending' | 'archived' | 'skipped' | 'failed';
+  aiSource?: 'gemini' | 'fallback';
+  aiStatus?: 'real_success' | 'missing_credentials' | 'auth_failure' | 'network_api_failure' | 'local_fallback';
+  sheetsStatus?: 'real_success' | 'missing_credentials' | 'auth_failure' | 'network_api_failure' | 'local_fallback';
   scrapedData?: ScrapedData;
   aiAnalysis?: AIAnalysis;
   pdfUrl?: string;

@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
     "@sparticuz/chromium",
     "firebase-admin",
   ],
+  outputFileTracingIncludes: {
+    "/api/lead": ["./node_modules/@sparticuz/chromium/bin/**/*"],
+    "/api/pdf/[id]": ["./node_modules/@sparticuz/chromium/bin/**/*"],
+  },
   images: {
     unoptimized: true,
   },

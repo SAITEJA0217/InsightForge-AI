@@ -121,32 +121,95 @@ export async function getLeadByIdForUser(id: string, uid: string, allowDemo = fa
   return null;
 }
 
+export type LeadUpdatePayload = Partial<
+  Pick<
+    Lead,
+    | 'reportStatus'
+    | 'emailStatus'
+    | 'pdfArchiveStatus'
+    | 'aiSource'
+    | 'aiStatus'
+    | 'sheetsStatus'
+    | 'scrapedData'
+    | 'aiAnalysis'
+    | 'pdfUrl'
+    | 'driveFileId'
+    | 'error'
+  >
+>;
+
+/**
+ * Explicitly strips undefined optional fields from Lead records before Firestore writes
+ * so Firestore never throws `Cannot use undefined as a Firestore value`.
+ */
+export function normalizeLeadRecord(lead: Lead): Lead {
+  const normalized: Lead = {
+    id: lead.id,
+    fullName: lead.fullName,
+    email: lead.email,
+    companyName: lead.companyName,
+    websiteUrl: lead.websiteUrl,
+    industry: lead.industry,
+    businessGoals: lead.businessGoals,
+    painPoints: lead.painPoints,
+    timestamp: lead.timestamp,
+    reportStatus: lead.reportStatus,
+    emailStatus: lead.emailStatus,
+    pdfArchiveStatus: lead.pdfArchiveStatus,
+  };
+
+  if (lead.userId !== undefined) normalized.userId = lead.userId;
+  if (lead.aiSource !== undefined) normalized.aiSource = lead.aiSource;
+  if (lead.aiStatus !== undefined) normalized.aiStatus = lead.aiStatus;
+  if (lead.sheetsStatus !== undefined) normalized.sheetsStatus = lead.sheetsStatus;
+  if (lead.scrapedData !== undefined) normalized.scrapedData = lead.scrapedData;
+  if (lead.aiAnalysis !== undefined) normalized.aiAnalysis = lead.aiAnalysis;
+  if (lead.pdfUrl !== undefined) normalized.pdfUrl = lead.pdfUrl;
+  if (lead.driveFileId !== undefined) normalized.driveFileId = lead.driveFileId;
+  if (lead.error !== undefined) normalized.error = lead.error;
+
+  return normalized;
+}
+
+export function normalizeLeadUpdates(updates: LeadUpdatePayload): LeadUpdatePayload {
+  const clean: LeadUpdatePayload = {};
+  if (updates.reportStatus !== undefined) clean.reportStatus = updates.reportStatus;
+  if (updates.emailStatus !== undefined) clean.emailStatus = updates.emailStatus;
+  if (updates.pdfArchiveStatus !== undefined) clean.pdfArchiveStatus = updates.pdfArchiveStatus;
+  if (updates.aiSource !== undefined) clean.aiSource = updates.aiSource;
+  if (updates.aiStatus !== undefined) clean.aiStatus = updates.aiStatus;
+  if (updates.sheetsStatus !== undefined) clean.sheetsStatus = updates.sheetsStatus;
+  if (updates.scrapedData !== undefined) clean.scrapedData = updates.scrapedData;
+  if (updates.aiAnalysis !== undefined) clean.aiAnalysis = updates.aiAnalysis;
+  if (updates.pdfUrl !== undefined) clean.pdfUrl = updates.pdfUrl;
+  if (updates.driveFileId !== undefined) clean.driveFileId = updates.driveFileId;
+  if (updates.error !== undefined) clean.error = updates.error;
+  return clean;
+}
+
 export async function saveLeadForStore(lead: Lead): Promise<void> {
+  const cleanLead = normalizeLeadRecord(lead);
   if (isFirebaseAdminConfigured()) {
     const db = getAdminDb()!;
-    await db.collection('leads').doc(lead.id).set(lead, { merge: true });
+    await db.collection('leads').doc(cleanLead.id).set(cleanLead, { merge: true });
     return;
   }
 
   assertLocalStorageAllowed();
-  await saveLead(lead);
+  await saveLead(cleanLead);
 }
 
 export async function updateLeadForStore(
   id: string,
-  updates: Partial<
-    Pick<
-      Lead,
-      'reportStatus' | 'emailStatus' | 'pdfArchiveStatus' | 'scrapedData' | 'aiAnalysis' | 'pdfUrl' | 'driveFileId' | 'error'
-    >
-  >
+  updates: LeadUpdatePayload
 ): Promise<void> {
+  const cleanUpdates = normalizeLeadUpdates(updates);
   if (isFirebaseAdminConfigured()) {
     const db = getAdminDb()!;
-    await db.collection('leads').doc(id).set(updates, { merge: true });
+    await db.collection('leads').doc(id).set(cleanUpdates, { merge: true });
     return;
   }
 
   assertLocalStorageAllowed();
-  await updateLeadStatus(id, updates);
+  await updateLeadStatus(id, cleanUpdates);
 }

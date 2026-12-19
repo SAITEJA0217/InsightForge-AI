@@ -1,3 +1,5 @@
+import fs from 'fs/promises';
+import path from 'path';
 import puppeteer from 'puppeteer';
 import puppeteerCore from 'puppeteer-core';
 import chromium from '@sparticuz/chromium';
@@ -26,10 +28,11 @@ export async function resolvePuppeteerConfig(): Promise<PuppeteerRuntimeConfig> 
     return { mode: 'serverless', executablePath: customPath };
   }
 
-  const chromiumPath = await chromium.executablePath();
+  const binDir = path.join(process.cwd(), 'node_modules', '@sparticuz', 'chromium', 'bin');
+  const chromiumPath = await chromium.executablePath(binDir);
   if (!chromiumPath) {
     throw new Error(
-      'Serverless Puppeteer configuration error: @sparticuz/chromium did not return an executablePath. Set PUPPETEER_EXECUTABLE_PATH or verify Linux serverless environment.'
+      `Serverless Puppeteer configuration error: @sparticuz/chromium did not return an executablePath (checked ${binDir}).`
     );
   }
 
@@ -39,21 +42,27 @@ export async function resolvePuppeteerConfig(): Promise<PuppeteerRuntimeConfig> 
 /**
  * Generate PDF buffer from HTML string using Puppeteer-Core + @sparticuz/chromium
  * on serverless platforms, or local Puppeteer during local development.
+ * Throws an explicit error if Chromium cannot launch or PDF rendering fails.
  */
 export async function generatePdfBuffer(htmlContent: string): Promise<Buffer> {
   let browser:
     | Awaited<ReturnType<typeof puppeteer.launch>>
     | Awaited<ReturnType<typeof puppeteerCore.launch>>
     | undefined;
+  let mode: 'serverless' | 'local' = 'local';
+  let resolvedPath: string | undefined;
 
   try {
     const config = await resolvePuppeteerConfig();
+    mode = config.mode;
+    resolvedPath = config.executablePath;
     logger.info(`Launching Puppeteer in ${config.mode} mode...`);
 
     if (config.mode === 'serverless') {
       if (!config.executablePath) {
         throw new Error('Missing executablePath for serverless Puppeteer launch');
       }
+      await fs.access(config.executablePath);
       browser = await puppeteerCore.launch({
         args: chromium.args,
         executablePath: config.executablePath,
@@ -90,10 +99,9 @@ export async function generatePdfBuffer(htmlContent: string): Promise<Buffer> {
     return Buffer.from(pdfUint8Array);
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : 'Unknown Puppeteer error';
-    logger.error(`Puppeteer PDF generation failed: ${msg}. Providing mock fallback buffer.`);
-    return Buffer.from(
-      '%PDF-1.4\n1 0 obj\n<< /Title (InsightForge AI Audit Report) >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF'
-    );
+    const detail = `PDF generation failed (${mode} mode${resolvedPath ? `, path=${resolvedPath}` : ''}): ${msg}`;
+    logger.error(detail);
+    throw new Error(detail);
   } finally {
     if (browser) {
       try {

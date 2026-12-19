@@ -1,17 +1,25 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { AIAnalysis, ScrapedData } from '../types';
 import { logger } from '../utils/logger';
+import { classifyIntegrationError, IntegrationStatus } from './integrations/status';
+
+export interface AIAnalysisResult {
+  analysis: AIAnalysis;
+  source: 'gemini' | 'fallback';
+  status: IntegrationStatus;
+  error?: string;
+}
 
 /**
- * Advanced AI Prompt Engineering & Gemini Integration
+ * Advanced AI Prompt Engineering & Gemini Integration (with explicit source & status)
  */
-export async function generateAIAnalysis(
+export async function generateAIAnalysisWithMeta(
   companyName: string,
   industry: string,
   businessGoals: string,
   painPoints: string,
   scrapedData: ScrapedData
-): Promise<AIAnalysis> {
+): Promise<AIAnalysisResult> {
   const apiKey = process.env.GEMINI_API_KEY;
 
   const prompt = `
@@ -108,29 +116,58 @@ You must respond strictly with a valid JSON object matching the exact structure 
 `;
 
   if (!apiKey) {
-    logger.warn('No GEMINI_API_KEY provided in environment. Using highly personalized intelligent fallback generator.');
-    return generateFallbackAIAnalysis(companyName, industry, businessGoals, painPoints, scrapedData);
+    logger.warn('No GEMINI_API_KEY provided in environment. Using local fallback generator.');
+    return {
+      analysis: generateFallbackAIAnalysis(companyName, industry, businessGoals, painPoints, scrapedData),
+      source: 'fallback',
+      status: 'missing_credentials',
+    };
   }
 
   try {
     logger.info(`Sending prompt to Gemini API for ${companyName}...`);
     const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' }); // using latest fast model
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
 
     const result = await model.generateContent(prompt);
     const text = result.response.text();
-    
-    // Clean potential markdown json wrapper
+
     const cleanedText = text.replace(/```json/g, '').replace(/```/g, '').trim();
-    
+
     const parsed = JSON.parse(cleanedText) as AIAnalysis;
     logger.success(`Successfully generated AI analysis for ${companyName} via Gemini API.`);
-    return parsed;
+    return {
+      analysis: parsed,
+      source: 'gemini',
+      status: 'real_success',
+    };
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : 'Unknown error';
-    logger.error(`Gemini API call failed for ${companyName}: ${msg}. Falling back to personalized intelligent generator.`);
-    return generateFallbackAIAnalysis(companyName, industry, businessGoals, painPoints, scrapedData);
+    logger.error(`Gemini API call failed for ${companyName}: ${msg}. Falling back to local generator.`);
+    return {
+      analysis: generateFallbackAIAnalysis(companyName, industry, businessGoals, painPoints, scrapedData),
+      source: 'fallback',
+      status: classifyIntegrationError(error),
+      error: msg,
+    };
   }
+}
+
+export async function generateAIAnalysis(
+  companyName: string,
+  industry: string,
+  businessGoals: string,
+  painPoints: string,
+  scrapedData: ScrapedData
+): Promise<AIAnalysis> {
+  const res = await generateAIAnalysisWithMeta(
+    companyName,
+    industry,
+    businessGoals,
+    painPoints,
+    scrapedData
+  );
+  return res.analysis;
 }
 
 function generateFallbackAIAnalysis(
